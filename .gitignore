@@ -1,0 +1,40 @@
+# Local credentials and provider settings
+.env
+.env.*
+!.env.example
+.npmrc
+credentials
+credentials.*
+secrets/
+*.pem
+*.key
+*.p12
+aftershock-build-guide.md
+
+# Dependencies and test output
+node_modules/
+coverage/
+
+# Private campaign state, SQLite files and raw traces
+.omega/
+.aftershock/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.log
+*.trace
+*.trace.*
+traces/
+raw-traces/
+runs/raw/
+
+# Temporary checkouts and worktrees
+tmp/
+.tmp/
+checkouts/
+.checkouts/
+worktrees/
+.worktrees/
