@@ -73,6 +73,27 @@ GitHub OIDC and gets the organization and project keys from the auth action.
 It analyzes `src/` and `sample/` as source and `tests/` as tests. The job fails
 if the quality gate fails or does not return a result within 300 seconds.
 
+## Milestone B.1: live Omega connectivity probe
+
+After `npm ci`, set `OMEGA_MODEL` in the ignored `.env` file to an available
+`provider:model` identifier and set only its matching credential. Use
+`ANTHROPIC_API_KEY` for `anthropic` or `claude`, `OPENAI_API_KEY` for `openai`,
+or `GEMINI_API_KEY` (alternatively `GOOGLE_API_KEY`) for `google` or `gemini`.
+Use `.env.example` as a template only if you don't already have `.env`.
+Node's native loader leaves existing shell variables in effect.
+
+```sh
+npm run omega:probe
+```
+
+This opt-in command may incur **one billable request**. It runs the Aftershock
+Investigator through Omega's TypeScript SDK with a fixed synthetic lost-ack
+example, no tools or memory, no retries and a 30-second deadline. It prints
+only the SDK version, model identity, authentication outcome, answer, duration,
+reported token counts when available and PASS/FAIL. A failure exits nonzero;
+there is no simulated fallback. PASS confirms connectivity, not the technical
+correctness of the diagnosis. Neither `npm test` nor CI runs the live probe.
+
 ## Later milestones
 
 [Omega](https://github.com/future-agi/omega) will coordinate a planner and an
