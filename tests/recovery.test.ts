@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { coordinate } from '../src/campaign/coordinator.ts';
 import { demonstrate, runChild } from '../src/campaign/demo.ts';
-import { campaignDirectory, hash, Hold } from '../src/campaign/identity.ts';
+import { campaignDirectory, hash, Hold, sourceIdentity } from '../src/campaign/identity.ts';
 import { Ledger } from '../src/campaign/ledger.ts';
 import { restore } from '../src/campaign/restore.ts';
 import { inspect, listCampaigns } from '../src/campaign/status.ts';
@@ -30,6 +30,21 @@ beforeEach(() => {
 afterEach(() => {
   process.chdir(original);
   rmSync(temporary, { recursive: true, force: true });
+});
+
+test('revision and source digest are stable with an empty or untrusted parent PATH', t => {
+  const expected = sourceIdentity();
+  assert.match(expected.revision, /^[a-f0-9]{40}$/);
+  const originalEnv = process.env;
+  t.after(() => { process.env = originalEnv; });
+
+  process.env = { ...originalEnv, PATH: '' };
+  assert.deepEqual(sourceIdentity(), expected);
+
+  // A PATH lookup would select a program that exits without reporting HEAD.
+  symlinkSync('/usr/bin/true', join(temporary, 'git'));
+  process.env = { ...originalEnv, PATH: temporary, GIT_DIR: join(temporary, 'missing') };
+  assert.deepEqual(sourceIdentity(), expected);
 });
 
 function report(id: string): Report {

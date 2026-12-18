@@ -22,8 +22,9 @@ export function sourceIdentity() {
   const cwd = fileURLToPath(new URL('../../', import.meta.url));
   let revision = 'unversioned';
   try {
-    revision = execFileSync('git', ['rev-parse', '--verify', 'HEAD'], {
+    revision = execFileSync('/usr/bin/git', ['rev-parse', '--verify', 'HEAD'], {
       cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000,
+      env: { PATH: '/usr/bin:/bin' },
     }).trim();
   } catch {
     if (lstatSync(join(cwd, '.git'), { throwIfNoEntry: false })) throw new Hold('Cannot resolve the tested Git revision.');

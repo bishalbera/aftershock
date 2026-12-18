@@ -12,7 +12,9 @@ respect to the application: no automatic repair, publication or PR creation.
 ## Run locally
 
 Use Node.js 22.18 or newer with npm. Node runs the TypeScript directly.
-The tests need no credentials or live services. CI runs on Node.js 26.x.
+On macOS and Ubuntu, campaign revision checks require system Git at `/usr/bin/git`.
+Verify it with `/usr/bin/git --version`. Aftershock does not search the parent
+`PATH` for Git. The tests need no credentials or live services. CI runs on Node.js 26.x.
 
 ```sh
 npm ci
