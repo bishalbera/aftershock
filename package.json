@@ -8,7 +8,8 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "test": "node --test tests/*.test.ts",
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-include=\"sample/**/*.ts\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"tests/**/*.test.ts\"",
     "check:sqlite": "node --input-type=module -e \"import 'node:sqlite'\""
   }
 }

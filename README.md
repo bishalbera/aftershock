@@ -10,7 +10,7 @@ harness and Omega workflow are not implemented yet.
 ## Run locally
 
 Use Node.js 22.18 or newer with npm. Node runs the TypeScript directly.
-This milestone needs no third-party packages, credentials or services.
+The tests need no credentials or live services. CI runs on Node.js 26.x.
 
 ```sh
 npm ci
@@ -22,6 +22,15 @@ The SQLite check imports `node:sqlite` without creating a database. The test
 checks `src/job-identity.ts`: the key encodes `[repository, buildId, jobId]`
 as a JSON array. Neither delivery ID nor error text identifies a job. Two
 builds with identical errors still need separate tickets.
+
+## Coverage and SonarQube Cloud
+
+Run `npm run test:coverage` to run the tests and write `coverage/lcov.info`.
+On pushes to `main` and pull requests, the Build workflow runs tests in a
+read-only job. The SonarQube job checks the LCOV report, authenticates via
+GitHub OIDC and gets the organization and project keys from the auth action.
+It analyzes `src/` and `sample/` as source and `tests/` as tests. The job fails
+if the quality gate fails or does not return a result within 300 seconds.
 
 ## Plan for one developer
 
