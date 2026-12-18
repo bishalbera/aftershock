@@ -4,8 +4,16 @@ import { DatabaseSync } from 'node:sqlite';
 import type { Failure, InboxMode } from '../src/protocol.ts';
 import { notify } from './control.ts';
 
-const db = new DatabaseSync(process.argv[2]);
-let mode = process.argv[3] as InboxMode;
+if (!process.connected || typeof process.send !== 'function') {
+  throw new Error('Inbox requires an IPC connection');
+}
+const requestedMode = process.argv[2];
+if (process.argv.length !== 3 ||
+    (requestedMode !== 'normal' && requestedMode !== 'hold' && requestedMode !== 'pair')) {
+  throw new Error('Expected exactly one inbox mode: normal, hold or pair');
+}
+let mode: InboxMode = requestedMode;
+const db = new DatabaseSync('inbox.sqlite');
 db.exec(`CREATE TABLE IF NOT EXISTS tickets (
   id TEXT PRIMARY KEY,
   idempotency_key TEXT UNIQUE,

@@ -11,9 +11,10 @@ class Peer {
   private closed: Promise<void>;
   private role: 'inbox' | 'worker';
 
-  constructor(role: 'inbox' | 'worker', entry: URL, args: string[], signal: AbortSignal) {
+  constructor(role: 'inbox' | 'worker', entry: URL, args: string[], signal: AbortSignal, directory: string) {
     this.role = role;
     this.child = fork(entry, args, {
+      cwd: role === 'inbox' ? directory : undefined,
       execArgv: [],
       env: { NODE_V8_COVERAGE: process.env.NODE_V8_COVERAGE },
       stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
@@ -76,7 +77,7 @@ export async function withSandbox<T>(
   function launch(role: 'inbox' | 'worker', args: string[]) {
     signal.throwIfAborted();
     const entry = role === 'worker' ? workerEntry : new URL('../../sample/inbox.ts', import.meta.url);
-    const peer = new Peer(role, entry, args, signal);
+    const peer = new Peer(role, entry, args, signal, directory);
     children.push(peer);
     return peer;
   }
@@ -87,7 +88,7 @@ export async function withSandbox<T>(
     return peer;
   }
   try {
-    const inbox = launch('inbox', [database, mode]);
+    const inbox = launch('inbox', [mode]);
     const { url } = await inbox.expect('listening');
     return await run({ database, inbox, url, worker });
   } finally {
