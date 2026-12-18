@@ -70,7 +70,7 @@ export function aggregate(trials: Trial[]) {
 
 export type Handoff = { plan: Plan; summary: ReturnType<typeof aggregate>; trials: Trial[] };
 
-function sameFindings(left: string[], right: string[]) {
+function sameUniqueStrings(left: string[], right: string[]) {
   const a = new Set(left);
   const b = new Set(right);
   return a.size === left.length && b.size === right.length && isDeepStrictEqual(a, b);
@@ -84,7 +84,7 @@ function supportedCitations(diagnosis: Diagnosis, trials: Trial[]) {
   for (const reference of cited) {
     const trial = trials.find(t => t.caseId === reference);
     const fact = facts.get(reference);
-    if (!trial || !fact || fact.verdict !== trial.verdict || !sameFindings(fact.findings, trial.findings)) return false;
+    if (!trial || !fact || fact.verdict !== trial.verdict || !sameUniqueStrings(fact.findings, trial.findings)) return false;
   }
   const controls = trials.filter(t => t.verdict === 'PASS');
   return trials.every(t => t.verdict !== 'FAIL' || cited.has(t.caseId)) &&
@@ -95,7 +95,9 @@ export function validateDiagnosis(text: string, trials: Trial[]) {
   const diagnosis = parseOutput<Diagnosis>(text, diagnosisSchema);
   if (!supportedCitations(diagnosis, trials)) throw new Error('Missing or unsupported evidence citation');
   const actual = aggregate(trials).affectedScenarios;
-  if (!isDeepStrictEqual(diagnosis.affectedScenarios.toSorted(), actual.toSorted())) throw new Error('Unsupported scenario claims');
+  if (!sameUniqueStrings(diagnosis.affectedScenarios, actual)) {
+    throw new Error('Unsupported scenario claims');
+  }
   return diagnosis;
 }
 
@@ -123,7 +125,7 @@ function complete(plan: Plan, trials: Trial[]) {
     const item = expected[i];
     if (t.caseId !== item.caseId || t.scenario !== item.scenario || t.trial !== item.trial || t.verdict === 'HOLD') return false;
     const checked = verify(t.scenario, t.evidence);
-    return checked.verdict === t.verdict && sameFindings(checked.findings, t.findings);
+    return checked.verdict === t.verdict && sameUniqueStrings(checked.findings, t.findings);
   });
 }
 
@@ -132,7 +134,7 @@ export function decide(plan: Plan, trials: Trial[], diagnosis: Diagnosis) {
   const failures = trials.filter(t => t.verdict === 'FAIL');
   if (!failures.length) return 'HEALTHY';
   const reproduced = failures.some((t, i) => failures.slice(i + 1).some(other =>
-    t.scenario === other.scenario && sameFindings(t.findings, other.findings)));
+    t.scenario === other.scenario && sameUniqueStrings(t.findings, other.findings)));
   if (!reproduced || diagnosis.confidence === 'low' ||
       !diagnosis.violatedInvariants.length || !diagnosis.requiredRegressionTests.length ||
       /^(none|unknown|no repair|no change|not applicable)/i.test(diagnosis.recommendedRepair.trim()) ||

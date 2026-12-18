@@ -99,6 +99,16 @@ test('two Omega agents exchange a validated plan and real faulty-worker evidence
     assert.deepEqual(validateDiagnosis(JSON.stringify(cite(failures)), failedTrials), cite(failures));
   });
 
+  await t.test('affected scenarios must match the failed scenarios exactly, in any order', () => {
+    const validate = (affectedScenarios: typeof diagnosis.affectedScenarios) =>
+      validateDiagnosis(JSON.stringify({ ...diagnosis, affectedScenarios }), result.trials);
+    const reordered = result.summary.affectedScenarios.toReversed();
+    assert.deepEqual(validate(reordered).affectedScenarios, reordered);
+    assert.throws(() => validate(['lost-ack']), { message: 'Unsupported scenario claims' });
+    assert.throws(() => validate([...reordered, 'normal']), { message: 'Unsupported scenario claims' });
+    assert.throws(() => validate([...reordered, 'lost-ack']));
+  });
+
   await t.test('finding order is immaterial but duplicates, omissions and substitutions are invalid', () => {
     const reordered = structuredClone(diagnosis);
     const fact = reordered.observedFacts.find(item => item.reference === trial.caseId)!;
