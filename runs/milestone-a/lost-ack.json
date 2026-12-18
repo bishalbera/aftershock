@@ -1,0 +1,215 @@
+{
+  "scenario": "lost-ack",
+  "attempts": [
+    {
+      "deliveryId": "delivery-1",
+      "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+    },
+    {
+      "deliveryId": "delivery-2",
+      "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+    }
+  ],
+  "trials": [
+    {
+      "trial": 1,
+      "verdict": "FAIL",
+      "findings": [
+        "duplicate-ticket",
+        "retry-id-changed"
+      ],
+      "evidence": {
+        "replies": [
+          {
+            "deliveryId": "delivery-2",
+            "ticketId": "fbb1af10-3f44-4ebd-a8e6-106b09cef2cc"
+          }
+        ],
+        "commit": {
+          "deliveryId": "delivery-1",
+          "ticketId": "dcf6c6c3-4261-45df-ba26-a8ab76cc2ece"
+        },
+        "stoppedBy": "SIGKILL",
+        "beforeRetry": [
+          {
+            "ticketId": "dcf6c6c3-4261-45df-ba26-a8ab76cc2ece",
+            "deliveryId": "delivery-1",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          }
+        ],
+        "rows": [
+          {
+            "ticketId": "dcf6c6c3-4261-45df-ba26-a8ab76cc2ece",
+            "deliveryId": "delivery-1",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          },
+          {
+            "ticketId": "fbb1af10-3f44-4ebd-a8e6-106b09cef2cc",
+            "deliveryId": "delivery-2",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          }
+        ]
+      }
+    },
+    {
+      "trial": 2,
+      "verdict": "FAIL",
+      "findings": [
+        "duplicate-ticket",
+        "retry-id-changed"
+      ],
+      "evidence": {
+        "replies": [
+          {
+            "deliveryId": "delivery-2",
+            "ticketId": "0780845c-71ea-4396-85e4-6418f9f32f5d"
+          }
+        ],
+        "commit": {
+          "deliveryId": "delivery-1",
+          "ticketId": "72b659fb-e3e5-45dd-85f2-536967a48ceb"
+        },
+        "stoppedBy": "SIGKILL",
+        "beforeRetry": [
+          {
+            "ticketId": "72b659fb-e3e5-45dd-85f2-536967a48ceb",
+            "deliveryId": "delivery-1",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          }
+        ],
+        "rows": [
+          {
+            "ticketId": "72b659fb-e3e5-45dd-85f2-536967a48ceb",
+            "deliveryId": "delivery-1",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          },
+          {
+            "ticketId": "0780845c-71ea-4396-85e4-6418f9f32f5d",
+            "deliveryId": "delivery-2",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          }
+        ]
+      }
+    },
+    {
+      "trial": 3,
+      "verdict": "FAIL",
+      "findings": [
+        "duplicate-ticket",
+        "retry-id-changed"
+      ],
+      "evidence": {
+        "replies": [
+          {
+            "deliveryId": "delivery-2",
+            "ticketId": "90a6477d-7ba9-48ab-a00c-49f91a439f24"
+          }
+        ],
+        "commit": {
+          "deliveryId": "delivery-1",
+          "ticketId": "ae30df45-0e02-473c-bf60-4d074fd3ee02"
+        },
+        "stoppedBy": "SIGKILL",
+        "beforeRetry": [
+          {
+            "ticketId": "ae30df45-0e02-473c-bf60-4d074fd3ee02",
+            "deliveryId": "delivery-1",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          }
+        ],
+        "rows": [
+          {
+            "ticketId": "ae30df45-0e02-473c-bf60-4d074fd3ee02",
+            "deliveryId": "delivery-1",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          },
+          {
+            "ticketId": "90a6477d-7ba9-48ab-a00c-49f91a439f24",
+            "deliveryId": "delivery-2",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          }
+        ]
+      }
+    },
+    {
+      "trial": 4,
+      "verdict": "FAIL",
+      "findings": [
+        "duplicate-ticket",
+        "retry-id-changed"
+      ],
+      "evidence": {
+        "replies": [
+          {
+            "deliveryId": "delivery-2",
+            "ticketId": "97e15960-fc6f-4554-a502-c86ff1d61d21"
+          }
+        ],
+        "commit": {
+          "deliveryId": "delivery-1",
+          "ticketId": "c83a4824-2983-41aa-bc43-53bb8e81ffb3"
+        },
+        "stoppedBy": "SIGKILL",
+        "beforeRetry": [
+          {
+            "ticketId": "c83a4824-2983-41aa-bc43-53bb8e81ffb3",
+            "deliveryId": "delivery-1",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          }
+        ],
+        "rows": [
+          {
+            "ticketId": "c83a4824-2983-41aa-bc43-53bb8e81ffb3",
+            "deliveryId": "delivery-1",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          },
+          {
+            "ticketId": "97e15960-fc6f-4554-a502-c86ff1d61d21",
+            "deliveryId": "delivery-2",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          }
+        ]
+      }
+    },
+    {
+      "trial": 5,
+      "verdict": "FAIL",
+      "findings": [
+        "duplicate-ticket",
+        "retry-id-changed"
+      ],
+      "evidence": {
+        "replies": [
+          {
+            "deliveryId": "delivery-2",
+            "ticketId": "4f912cf2-e22b-4e9e-b8bb-85794d542a02"
+          }
+        ],
+        "commit": {
+          "deliveryId": "delivery-1",
+          "ticketId": "8783155e-ab28-4ce5-a406-cefed9f5db30"
+        },
+        "stoppedBy": "SIGKILL",
+        "beforeRetry": [
+          {
+            "ticketId": "8783155e-ab28-4ce5-a406-cefed9f5db30",
+            "deliveryId": "delivery-1",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          }
+        ],
+        "rows": [
+          {
+            "ticketId": "8783155e-ab28-4ce5-a406-cefed9f5db30",
+            "deliveryId": "delivery-1",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          },
+          {
+            "ticketId": "4f912cf2-e22b-4e9e-b8bb-85794d542a02",
+            "deliveryId": "delivery-2",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          }
+        ]
+      }
+    }
+  ]
+}

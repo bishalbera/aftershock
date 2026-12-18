@@ -1,0 +1,51 @@
+{
+  "scenario": "concurrent",
+  "attempts": [
+    {
+      "deliveryId": "delivery-1",
+      "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+    },
+    {
+      "deliveryId": "delivery-2",
+      "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+    }
+  ],
+  "trials": [
+    {
+      "trial": 1,
+      "verdict": "FAIL",
+      "findings": [
+        "duplicate-ticket",
+        "retry-id-changed"
+      ],
+      "evidence": {
+        "replies": [
+          {
+            "deliveryId": "delivery-1",
+            "ticketId": "23b5b7e4-fc61-43d7-8a68-4a3c79b13cb6"
+          },
+          {
+            "deliveryId": "delivery-2",
+            "ticketId": "7efb0eed-3d35-435d-a6cc-eb2bcf4b89b1"
+          }
+        ],
+        "overlap": [
+          "delivery-1",
+          "delivery-2"
+        ],
+        "rows": [
+          {
+            "ticketId": "23b5b7e4-fc61-43d7-8a68-4a3c79b13cb6",
+            "deliveryId": "delivery-1",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          },
+          {
+            "ticketId": "7efb0eed-3d35-435d-a6cc-eb2bcf4b89b1",
+            "deliveryId": "delivery-2",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          }
+        ]
+      }
+    }
+  ]
+}

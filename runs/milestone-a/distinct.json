@@ -1,0 +1,44 @@
+{
+  "scenario": "distinct",
+  "attempts": [
+    {
+      "deliveryId": "delivery-1",
+      "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+    },
+    {
+      "deliveryId": "delivery-2",
+      "jobKey": "[\"demo/widgets\",\"813\",\"linux-unit\"]"
+    }
+  ],
+  "trials": [
+    {
+      "trial": 1,
+      "verdict": "PASS",
+      "findings": [],
+      "evidence": {
+        "replies": [
+          {
+            "deliveryId": "delivery-1",
+            "ticketId": "505c2cdd-2350-433c-b844-b9cdeffdd729"
+          },
+          {
+            "deliveryId": "delivery-2",
+            "ticketId": "e6b42046-ef7b-44fa-a9a0-87cf16b53879"
+          }
+        ],
+        "rows": [
+          {
+            "ticketId": "505c2cdd-2350-433c-b844-b9cdeffdd729",
+            "deliveryId": "delivery-1",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          },
+          {
+            "ticketId": "e6b42046-ef7b-44fa-a9a0-87cf16b53879",
+            "deliveryId": "delivery-2",
+            "jobKey": "[\"demo/widgets\",\"813\",\"linux-unit\"]"
+          }
+        ]
+      }
+    }
+  ]
+}

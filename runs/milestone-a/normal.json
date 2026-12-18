@@ -1,0 +1,31 @@
+{
+  "scenario": "normal",
+  "attempts": [
+    {
+      "deliveryId": "delivery-1",
+      "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+    }
+  ],
+  "trials": [
+    {
+      "trial": 1,
+      "verdict": "PASS",
+      "findings": [],
+      "evidence": {
+        "replies": [
+          {
+            "deliveryId": "delivery-1",
+            "ticketId": "22defe75-d0c3-409f-99b3-b491026733ed"
+          }
+        ],
+        "rows": [
+          {
+            "ticketId": "22defe75-d0c3-409f-99b3-b491026733ed",
+            "deliveryId": "delivery-1",
+            "jobKey": "[\"demo/widgets\",\"812\",\"linux-unit\"]"
+          }
+        ]
+      }
+    }
+  ]
+}

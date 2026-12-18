@@ -4,8 +4,10 @@ Aftershock asks whether a local CI ticket worker can recover when the inbox
 saves a ticket but the worker never receives the reply. A retry must return
 that ticket's ID without creating a second row.
 
-**Current milestone:** job identity only. The worker, SQLite inbox, crash
-harness and Omega workflow are not implemented yet.
+**Milestone A:** a local crash simulator and independent verifier. The sample
+writer deliberately uses a delivery ID as its idempotency key. A redelivery
+gets a new delivery ID, so this baseline can create duplicates. There is no
+agent orchestration or automatic repair.
 
 ## Run locally
 
@@ -18,10 +20,49 @@ npm run check:sqlite
 npm test
 ```
 
-The SQLite check imports `node:sqlite` without creating a database. The test
-checks `src/job-identity.ts`: the key encodes `[repository, buildId, jobId]`
-as a JSON array. Neither delivery ID nor error text identifies a job. Two
-builds with identical errors still need separate tickets.
+The SQLite check imports `node:sqlite` without creating a database. Tests use
+synthetic jobs, temporary SQLite files and loopback HTTP only. The identity
+contract in `src/job-identity.ts` encodes `[repository, buildId, jobId]` as a
+JSON array. Neither delivery ID nor error text identifies a job.
+
+## Reproduce the baseline
+
+```sh
+npm run reproduce
+```
+
+This writes one sanitized JSON report per scenario under `runs/milestone-a/`,
+replacing the previous reports. Each trial starts a new inbox on an ephemeral
+loopback port and a fresh file-backed database. Each delivery runs in its own
+worker process. The harness uses a separate IPC channel and a 10-second trial
+deadline; a timer never decides when to inject a fault.
+
+| Report | Controlled action | Required behavior |
+| --- | --- | --- |
+| `normal.json` | Deliver once | One row; reply matches its ID |
+| `before-send.json` | Stop a ready worker before allowing the POST, then retry | Zero rows at interruption; one after retry |
+| `lost-ack.json` | Five consecutive trials: commit, withhold the HTTP response, stop the worker, retry | One row; retry returns the original ID |
+| `concurrent.json` | Hold both requests in flight before processing either | One row; both replies return the same ID |
+| `distinct.json` | Deliver two builds with the same error text | Two rows with distinct IDs |
+
+The inbox atomically accepts an optional idempotency key. Without a key each
+POST creates a ticket. For lost acknowledgements, the inbox sends the commit
+receipt over IPC before writing any HTTP headers. The harness waits for the
+worker's `SIGKILL` exit, reads SQLite independently, releases the barrier and
+starts a new worker against the same inbox. Compare `evidence.commit` and
+`beforeRetry` with `replies` and `rows` in each trial. The verifier opens the
+database read-only and derives identity from the stored job columns.
+
+`PASS` and `FAIL` describe the writer, not whether the experiment ran. An
+observed failure is a valid reproduction. Missing evidence or a timeout yields
+`HOLD` and a nonzero command exit. Temporary databases are removed on cleanup;
+reports omit raw errors, paths and messages.
+
+`npm run reproduce` always exercises `sample/writer.ts`. Tests also run two
+isolated workers from `tests/fixtures/` through the same barriers and verifier.
+The unkeyed worker must expose duplicates; the keyed worker must reuse the
+original ID. Tests compare the sample's verdicts with its actual rows and
+replies, so repairing the sample does not invalidate the negative control.
 
 ## Coverage and SonarQube Cloud
 
@@ -32,21 +73,12 @@ GitHub OIDC and gets the organization and project keys from the auth action.
 It analyzes `src/` and `sample/` as source and `tests/` as tests. The job fails
 if the quality gate fails or does not return a result within 300 seconds.
 
-## Plan for one developer
+## Later milestones
 
-1. **Reproduce the crash locally.** Add a disposable worker and a separate
-   SQLite inbox under `sample/`. After committing, the inbox signals the
-   harness and holds the reply. Stop only the worker the harness started,
-   then retry against the same database. Use synthetic inputs in `scenarios/`.
-2. **Verify independently.** Compare persisted rows with returned ticket IDs
-   for normal delivery, interruption before sending, lost acknowledgement,
-   concurrent retries and different jobs with matching errors. Missing evidence
-   means HOLD. A healthy baseline needs no repair.
-3. **Coordinate with [Omega](https://github.com/future-agi/omega).** Use only
-   public `@future-agi` packages. The planner orders cases; the investigator
-   explains reproducible failures. Deterministic tools enforce required cases,
-   control processes, verify results and save checkpoints and case receipts
-   so a restart can skip completed work.
+[Omega](https://github.com/future-agi/omega) will coordinate a planner and an
+investigator using public `@future-agi` packages. Deterministic tools will
+continue to own case execution and verification. A healthy baseline needs no
+repair.
 
 Keep credentials and raw traces private. Use `.aftershock/` for local state
 and `runs/` only for reviewed, sanitized evidence. Nothing publishes by default.
