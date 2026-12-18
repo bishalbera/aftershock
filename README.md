@@ -4,10 +4,10 @@ Aftershock asks whether a local CI ticket worker can recover when the inbox
 saves a ticket but the worker never receives the reply. A retry must return
 that ticket's ID without creating a second row.
 
-**Milestone A:** a local crash simulator and independent verifier. The sample
-writer deliberately uses a delivery ID as its idempotency key. A redelivery
-gets a new delivery ID, so this baseline can create duplicates. There is no
-agent orchestration or automatic repair.
+**Milestone B.2:** a local crash simulator, independent verifier and two-agent
+Omega investigation workflow. The sample deliberately keys writes by delivery
+ID, so a redelivery can create a duplicate. Investigations are read-only with
+respect to the application: no automatic repair, publication or PR creation.
 
 ## Run locally
 
@@ -94,12 +94,52 @@ reported token counts when available and PASS/FAIL. A failure exits nonzero;
 there is no simulated fallback. PASS confirms connectivity, not the technical
 correctness of the diagnosis. Neither `npm test` nor CI runs the live probe.
 
-## Later milestones
+## Milestone B.2: investigate the current writer
 
-[Omega](https://github.com/future-agi/omega) will coordinate a planner and an
-investigator using public `@future-agi` packages. Deterministic tools will
-continue to own case execution and verification. A healthy baseline needs no
-repair.
+```sh
+npm run investigate:offline
+npm run investigate:offline -- --export
+```
+
+Offline uses **deterministic model fixtures**, not live reasoning. It still runs
+one real [Omega workflow](https://docs.futureagi.com/docs/omega/orchestration/workflows/)
+and nine fresh SQLite trials. It does not read `.env` or replay saved reports.
+
+For an opt-in run using the B.1 credentials, use `npm run investigate:live`.
+This can bill **up to two requests**: one Planner and one Investigator. The
+provider has no agent tools, skills or memory. Each role gets one turn and a
+single HTTP attempt, with no retries, redirects or offline fallback. The limit
+is 30 seconds per model request, 10 seconds per trial and 180 seconds overall.
+The live command is not part of the tests or CI. Only the synthetic contract,
+catalog, validated plan, bounded trial observations and summaries go to the
+agents. Treat their prose as advice, not proof of the diagnosis.
+
+1. **Aftershock Planner** receives the invariant and scenario catalog. A schema
+   and a deterministic tool enforce one entry per scenario. The order, risk
+   priorities, rationale, expected invariants and controls are the agent's.
+2. **Case tools** expand the approved order into nine sequential steps. Each
+   calls `runTrial` with a fixed scenario and independently checked evidence.
+   Case IDs such as `lost-ack-3` are stable across orderings. Five lost-ack
+   trials always run consecutively. No agent can supply a worker or commands.
+3. **Aftershock Investigator** receives the validated plan, case records and
+   aggregate counts through the graph. Its structured diagnosis must cite
+   existing cases and match their actual verdicts and findings.
+4. **Decision tool** checks the mandatory sequence and re-verifies snapshots.
+   Complete passing evidence is `HEALTHY`. `REPAIR_REQUIRED` needs all failures
+   cited, two matching reproductions of the same scenario, a supported
+   hypothesis, a repair proposal and regression tests. Missing observations,
+   an invalid response, provider failure, low confidence on failures or a
+   single unreproduced failure means `HOLD` (nonzero exit). Neither agent can
+   approve a repair. Repeated observations support investigation, not certainty.
+
+Each invocation creates `.aftershock/<campaign-id>/` with a private `report.json`,
+full Omega checkpoints linked to the workflow run ID and one receipt per case.
+The summary counts trials exhibiting each finding, not extra rows. Offline
+runs report zero provider requests; token counts are omitted when unavailable.
+`--export` on either command copies only the sanitized report to a new
+`runs/investigations/<campaign-id>.json`. Review it before sharing. It never
+replaces `runs/milestone-a/`. B.2 records progress but does not resume it:
+restarting starts a new campaign. Durable reconciliation is deferred to B.3.
 
 Keep credentials and raw traces private. Use `.aftershock/` for local state
 and `runs/` only for reviewed, sanitized evidence. Nothing publishes by default.

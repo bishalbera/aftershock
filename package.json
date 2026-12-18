@@ -12,6 +12,8 @@
     "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-include=\"sample/**/*.ts\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"tests/**/*.test.ts\"",
     "reproduce": "node src/reproduce.ts",
     "omega:probe": "node scripts/omega-probe.ts",
+    "investigate:offline": "node scripts/investigate.ts offline",
+    "investigate:live": "node scripts/investigate.ts live",
     "check:sqlite": "node --input-type=module -e \"import 'node:sqlite'\""
   },
   "dependencies": {
