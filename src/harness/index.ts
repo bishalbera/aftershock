@@ -37,11 +37,14 @@ function inboxMode(scenario: Scenario): InboxMode {
   return 'normal';
 }
 
-export async function runTrial(scenario: Scenario, timeoutMs?: number, workerEntry?: URL): Promise<Result> {
+export type TrialContext = { scratch: string; ready?: () => Promise<void> };
+
+export async function runTrial(scenario: Scenario, timeoutMs?: number, workerEntry?: URL, context?: TrialContext): Promise<Result> {
   const evidence: Evidence = { replies: [] };
   const jobs = deliveries(scenario);
   try {
     await withSandbox(inboxMode(scenario), async box => {
+      await context?.ready?.();
       if (scenario === 'concurrent') {
         await concurrent(box, jobs, evidence);
       } else if (scenario === 'before-send' || scenario === 'lost-ack') {
@@ -51,7 +54,7 @@ export async function runTrial(scenario: Scenario, timeoutMs?: number, workerEnt
         for (const job of jobs) await deliver(box, job, evidence);
       }
       evidence.rows = readTickets(box.database);
-    }, timeoutMs, workerEntry);
+    }, timeoutMs, workerEntry, context?.scratch);
   } catch (error) {
     // Do not publish exception messages, temporary paths or child output.
     const timeout = error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name);

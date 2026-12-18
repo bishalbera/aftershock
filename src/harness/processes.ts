@@ -69,8 +69,9 @@ export async function withSandbox<T>(
   run: (sandbox: Sandbox) => Promise<T>,
   timeoutMs = 10_000,
   workerEntry = new URL('../../sample/worker.ts', import.meta.url),
+  scratch = tmpdir(),
 ) {
-  const directory = mkdtempSync(join(tmpdir(), 'aftershock-'));
+  const directory = mkdtempSync(join(scratch, 'aftershock-'));
   const database = join(directory, 'inbox.sqlite');
   const signal = AbortSignal.timeout(timeoutMs);
   const children: Peer[] = [];

@@ -1,6 +1,7 @@
-import { loadEnvFile } from 'node:process';
-import { createCampaign } from '../src/omega/reports.ts';
-import { investigate, type Report } from '../src/omega/workflow.ts';
+import { coordinate } from '../src/campaign/coordinator.ts';
+import { Hold } from '../src/campaign/identity.ts';
+import { inspect, listCampaigns } from '../src/campaign/status.ts';
+import type { Report } from '../src/omega/workflow.ts';
 
 function summarize(report: Report, path: string) {
   const { summary, plan, diagnosis, agents } = report;
@@ -17,35 +18,43 @@ function summarize(report: Report, path: string) {
     console.log(`${agent.role}: ${agent.durationMs} ms, ${agent.requests} provider requests`, agent.tokens ?? 'no reported tokens');
   }
   for (const error of report.errors) console.error(error);
-  console.log('Report:', path);
+  if (path.startsWith('runs/')) console.log('Export:', path);
   console.log(`Decision: ${report.decision} (${report.durationMs} ms)`);
 }
 
 async function main() {
-  const [mode, flag, ...extra] = process.argv.slice(2);
-  if ((mode !== 'offline' && mode !== 'live') || (flag && flag !== '--export') || extra.length) {
-    throw new Error('Invalid options');
-  }
-  const campaign = createCampaign();
-  const shared = { campaignId: campaign.campaignId, recorder: campaign.recorder };
-  let env: NodeJS.ProcessEnv = {};
-  if (mode === 'live') {
-    try {
-      loadEnvFile('.env');
-      env = process.env;
-    } catch {
-      // Empty configuration fails closed and still produces a HOLD report.
+  const [command, ...args] = process.argv.slice(2);
+  if (command === 'list' && !args.length) {
+    for (const id of listCampaigns()) {
+      try {
+        const state = inspect(id);
+        console.log(id, state.mode, state.status, state.completed, 'completed', state.decision ?? '');
+      } catch {
+        console.log(id, 'HOLD: check integrity');
+      }
     }
+    return;
   }
-  const report = await investigate(mode === 'live' ? { ...shared, mode, env } : { ...shared, mode });
-  const path = campaign.finish(report, flag === '--export');
+  if (command === 'status' && args.length === 1) {
+    const state = inspect(args[0]);
+    const { cases, attempts, receipts, interrupted, agents, ...summary } = state;
+    console.log(JSON.stringify(summary, null, 2));
+    return;
+  }
+  const exportReport = args.at(-1) === '--export';
+  if (exportReport) args.pop();
+  const resume = command === 'resume';
+  if ((!resume && command !== 'offline' && command !== 'live') || args.length !== Number(resume)) {
+    throw new Hold('Expected offline, live, list, status <id> or resume <id> with optional --export.');
+  }
+  const { report, path } = await coordinate(resume ? { id: args[0], exportReport } : { mode: command, exportReport });
   summarize(report, path);
   if (report.decision === 'HOLD') process.exitCode = 1;
 }
 
 try {
   await main();
-} catch {
-  console.error('HOLD: check the mode, optional --export flag and report directory permissions.');
+} catch (error) {
+  console.error('HOLD:', error instanceof Hold ? error.message : 'Check campaign integrity, configuration and storage permissions.');
   process.exitCode = 1;
 }

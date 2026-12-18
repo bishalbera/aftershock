@@ -3,6 +3,7 @@ import { failureReason, probeConfig, responseText, singleRequest } from './probe
 import { fixtureDiagnosis, fixturePlan } from './fixtures.ts';
 import { diagnosisSchema, parseOutput, planSchema } from './contracts.ts';
 import type { Handoff } from './evidence.ts';
+import type { Ledger } from '../campaign/ledger.ts';
 
 export type Role = 'planner' | 'investigator';
 export type Fixture = (role: Role, input: string) => string;
@@ -46,16 +47,24 @@ export function directProvider(env: NodeJS.ProcessEnv, deadline: AbortSignal, tr
   return { id: spec, generate, get failure() { return failure; } };
 }
 
-export function createModels(options: Mode, deadline: AbortSignal) {
+export function createModels(options: Mode, deadline: AbortSignal, ledger?: Ledger) {
   const direct = options.mode === 'live' ? directProvider(options.env, deadline, fetch) : undefined;
-  const metrics: AgentMetric[] = [];
+  const metrics = ledger?.prior.agents.map(record => record.metric) ?? [];
+  const restored = new Map(ledger?.prior.agents.map(record => [record.metric.role, record.output]));
   let failure: string | undefined;
   const provider: ModelProvider = {
     id: direct?.id ?? 'aftershock-offline-fixture', supports: ['text'],
     async generate(request) {
       deadline.throwIfAborted();
       const role = request.agent.id;
-      if (metrics.length >= 2 || role !== (metrics.length === 0 ? 'planner' : 'investigator') || request.tools.length) {
+      if (request.tools.length || (role !== 'planner' && role !== 'investigator')) throw new Error('Invalid model request');
+      // An answer can be durable while its agent step is still in flight.
+      const cached = restored.get(role);
+      if (cached && ledger?.prior.history?.checkpoint.nextNodeIds.includes(role)) {
+        restored.delete(role);
+        return { content: cached, usage: metrics.find(metric => metric.role === role)?.tokens };
+      }
+      if (metrics.length >= 2 || role !== (metrics.length === 0 ? 'planner' : 'investigator')) {
         throw new Error('Unexpected agent dispatch');
       }
       const metric: AgentMetric = { role, durationMs: 0, requests: 0 };
@@ -64,6 +73,7 @@ export function createModels(options: Mode, deadline: AbortSignal) {
       try {
         const input = request.messages.at(-1)?.content;
         if (typeof input !== 'string' || input.length > 32_000) throw new Error('Invalid input');
+        ledger?.beginAgent(role, options.mode === 'live');
         const result: ModelResponse = options.mode === 'offline'
           ? { content: (options.fixture ?? offline)(role, input) }
           : await direct!.generate(request, metric);
@@ -78,12 +88,14 @@ export function createModels(options: Mode, deadline: AbortSignal) {
         // rejected payloads out of that checkpoint as well as the public report.
         if (typeof text !== 'string' || text.includes('[redacted]')) throw new Error('Unsafe response');
         const payload = parseOutput(text, role === 'planner' ? planSchema : diagnosisSchema);
-        return { content: JSON.stringify(payload), usage: metric.tokens };
+        const content = JSON.stringify(payload);
+        metric.durationMs = Math.round(performance.now() - start);
+        await ledger?.finishAgent(metric, content);
+        return { content, usage: metric.tokens };
       } catch {
         failure ??= 'Agent response unavailable or unsafe.';
-        throw new Error('Agent failed');
-      } finally {
         metric.durationMs = Math.round(performance.now() - start);
+        throw new Error('Agent failed');
       }
     },
   };

@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { runTrial } from '../harness/index.ts';
+import { runTrial, type TrialContext } from '../harness/index.ts';
 import { jobKey } from '../job-identity.ts';
 import { deliveries, scenarios, type Scenario } from '../scenarios.ts';
 import { verify, type Evidence, type Result } from '../verifier/index.ts';
@@ -43,11 +43,18 @@ function safeEvidence(scenario: Scenario, evidence: Evidence): Evidence {
   return clean;
 }
 
-export async function executeCase(item: Case, timeoutMs: number, worker?: URL): Promise<Trial> {
+export function verifiedRecord(trial: Trial) {
+  const clean = safeEvidence(trial.scenario, trial.evidence);
+  const checked = verify(trial.scenario, clean);
+  return trial.verdict !== 'HOLD' && checked.verdict === trial.verdict &&
+    sameUniqueStrings(checked.findings, trial.findings) && isDeepStrictEqual(clean, trial.evidence);
+}
+
+export async function executeCase(item: Case, timeoutMs: number, worker?: URL, context?: TrialContext): Promise<Trial> {
   const start = performance.now();
   let result: Result;
   try {
-    const observed = await runTrial(item.scenario, timeoutMs, worker);
+    const observed = await runTrial(item.scenario, timeoutMs, worker, context);
     const evidence = safeEvidence(item.scenario, observed.evidence);
     result = observed.verdict === 'HOLD' ? { ...observed, evidence } : verify(item.scenario, evidence);
   } catch {
@@ -101,7 +108,7 @@ export function validateDiagnosis(text: string, trials: Trial[]) {
   return diagnosis;
 }
 
-function independentTrials(trials: Trial[]) {
+export function independentTrials(trials: Trial[]) {
   const seen = new Set<string>();
   for (const { evidence } of trials) {
     // Within one database the receipt, snapshots and replies can all name the

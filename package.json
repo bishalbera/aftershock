@@ -14,6 +14,10 @@
     "omega:probe": "node scripts/omega-probe.ts",
     "investigate:offline": "node scripts/investigate.ts offline",
     "investigate:live": "node scripts/investigate.ts live",
+    "campaign:list": "node scripts/investigate.ts list",
+    "campaign:status": "node scripts/investigate.ts status",
+    "campaign:resume": "node scripts/investigate.ts resume",
+    "campaign:demo": "node scripts/campaign-demo.ts",
     "check:sqlite": "node --input-type=module -e \"import 'node:sqlite'\""
   },
   "dependencies": {

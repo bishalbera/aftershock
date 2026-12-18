@@ -4,8 +4,8 @@ Aftershock asks whether a local CI ticket worker can recover when the inbox
 saves a ticket but the worker never receives the reply. A retry must return
 that ticket's ID without creating a second row.
 
-**Milestone B.2:** a local crash simulator, independent verifier and two-agent
-Omega investigation workflow. The sample deliberately keys writes by delivery
+**Milestone B.3:** a local crash simulator, independent verifier and resumable
+two-agent Omega investigation workflow. The sample deliberately keys writes by delivery
 ID, so a redelivery can create a duplicate. Investigations are read-only with
 respect to the application: no automatic repair, publication or PR creation.
 
@@ -132,14 +132,86 @@ agents. Treat their prose as advice, not proof of the diagnosis.
    single unreproduced failure means `HOLD` (nonzero exit). Neither agent can
    approve a repair. Repeated observations support investigation, not certainty.
 
-Each invocation creates `.aftershock/<campaign-id>/` with a private `report.json`,
-full Omega checkpoints linked to the workflow run ID and one receipt per case.
-The summary counts trials exhibiting each finding, not extra rows. Offline
-runs report zero provider requests; token counts are omitted when unavailable.
-`--export` on either command copies only the sanitized report to a new
-`runs/investigations/<campaign-id>.json`. Review it before sharing. It never
-replaces `runs/milestone-a/`. B.2 records progress but does not resume it:
-restarting starts a new campaign. Durable reconciliation is deferred to B.3.
+Each investigation command starts a **new** campaign. The summary counts
+trials exhibiting each finding, not extra rows. Offline runs report zero
+provider requests; token counts are omitted when unavailable. `--export` on
+an investigation or resume copies only the sanitized combined report to
+`runs/investigations/<campaign-id>.json`. Review it before sharing. This does
+not replace `runs/milestone-a/`.
+
+## Milestone B.3: crash recovery
+
+Run these from the same checkout and working directory that started the
+investigation. Replace `<campaign-id>` with a UUID printed by `campaign:list`.
+
+```sh
+npm run campaign:list
+npm run campaign:status -- <campaign-id>
+npm run campaign:resume -- <campaign-id>
+npm run campaign:resume -- <campaign-id> --export
+```
+
+Use **one** resume command for an interrupted campaign, not both. Resuming a
+live campaign can spend its remaining model budget. Use the original provider
+and model. No command converts offline work into live work or vice versa.
+`campaign:status` shows mode, status, completed and remaining counts, latest
+checkpoint, run IDs, reserved requests, recovery count and decision. A running
+campaign whose coordinator lost ownership is shown as `interrupted`. A
+completed or held campaign is terminal. A blocked resume exits nonzero with
+HOLD; never delete a receipt to force another execution. B.2 report-only
+folders are preserved, not migrated, and do not appear in the durable list.
+
+### Pull the plug locally
+
+```sh
+npm run campaign:demo
+# Optional: start a separate demonstration and export its recovery summary
+npm run campaign:demo -- --export
+```
+
+The offline parent forks a coordinator. After case four, the coordinator first
+commits its receipt and the full Omega checkpoint, then signals over IPC and
+blocks. The parent sends SIGKILL only to that child, confirms its exit, reads
+SQLite and launches a fresh process for the same campaign. It checks the
+original four receipt hashes, the five new attempts, run IDs and agent records.
+A failed audit exits nonzero. The recovery summary is `recovery.json` in the
+private campaign directory. Export writes `runs/recoveries/<campaign-id>.json`.
+The kill, harness, SQLite observations and Omega resume are real; the two
+model answers are deterministic fixtures. This demo does not contact a provider.
+
+### Persistence and limits
+
+- `.aftershock/<campaign-id>/campaign.sqlite` is authoritative. `campaign`
+  binds the original input, version, Git revision, source digest, model
+  identity, lifecycle and final report. `runs` links each new Omega run to its
+  prior boundary; `checkpoints` stores every full snapshot and `steps` stores
+  successful node results. SQLite transactions use FULL synchronous writes.
+  The JSON mirrors for inspection are materialized when the campaign finishes.
+- A separate `owner.sqlite` writer transaction provides single-host ownership.
+  The OS releases the lock on process death. The coordinator never steals a
+  lock based on PID age. Use a trusted local filesystem with SQLite locking.
+- Each experiment key covers campaign, source, scenario, trial, synthetic
+  input and contract version. `attempts` records starts and interruptions.
+  `experiments` stores a unique completion and receipt in one transaction.
+  On restart the coordinator checks identities, checksums, receipts and the
+  independent verifier before calling `app.resumeWorkflow` with the original
+  input, checkpoint, steps and prior checkpoints. A tool interrupted after
+  commit reuses its result. An unfinished isolated attempt without a receipt
+  is retried in a fresh database, never counted twice. The SDK tool journal is
+  per invocation; the campaign ledger handles cross-process reconciliation.
+- `agents` reserves a live request before dispatch and stores each validated
+  answer, timing and token usage. If the answer precedes its Omega checkpoint,
+  the adapter returns it without contacting the provider. Unresolved billable
+  intent is `uncertain` and HOLD, even if dispatch itself is uncertain. Check
+  provider usage before starting any replacement. No external exactly-once
+  guarantee is assumed. The 180-second deadline applies per coordinator;
+  final elapsed time includes downtime, while demo recovery time measures the
+  fresh process through exit.
+- Recovery requires an intact first checkpoint, compatible workflow and the
+  same checkout content. Restore a trusted backup for corruption or missing
+  records. Digests detect accidental changes, not malicious local rewriting.
+  Scratch databases from an abrupt exit are discarded on validated resume.
+  No distributed failover, automatic retry of held campaigns or repair is included.
 
 Keep credentials and raw traces private. Use `.aftershock/` for local state
 and `runs/` only for reviewed, sanitized evidence. Nothing publishes by default.

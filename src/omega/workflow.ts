@@ -1,14 +1,17 @@
 import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
 import {
   agent, agentStep, createOmega, defineWorkflow, inputStep, outputStep, tool, toolStep,
-  InMemoryOmegaDurableTaskJournalStore, type AgentWorkflowCheckpoint,
+  InMemoryOmegaDurableTaskJournalStore, type AgentWorkflowCheckpoint, type AgentWorkflowStreamEvent,
 } from '@future-agi/omega-core';
-import { catalog, investigatorInstructions, invariant, parsePlan, plannerInstructions, type Diagnosis, type Plan } from './contracts.ts';
+import { investigatorInstructions, parsePlan, plannerInstructions, type Diagnosis, type Plan } from './contracts.ts';
+import { input, workflowVersion } from '../campaign/identity.ts';
+import type { Ledger } from '../campaign/ledger.ts';
 import { aggregate, casesFor, decide, executeCase, mandatory, validateDiagnosis, type Handoff, type Trial } from './evidence.ts';
 import { createModels, type AgentMetric, type Mode } from './models.ts';
 
 export type Report = {
-  campaignId: string; workflowRunId?: string; mode: Mode['mode']; startedAt: string; completedAt: string;
+  campaignId: string; workflowRunId?: string; workflowRunIds?: string[]; mode: Mode['mode']; startedAt: string; completedAt: string;
   durationMs: number; agents: AgentMetric[]; steps: string[]; plan?: Plan; trials: Trial[];
   summary: ReturnType<typeof aggregate>; diagnosis?: Diagnosis; decision: ReturnType<typeof decide>;
   errors: string[]; limitations: string[];
@@ -18,7 +21,7 @@ export type Recorder = {
   completed: (trial: Trial) => void;
 };
 
-type Options = Mode & { worker?: URL; recorder?: Recorder; campaignId?: string; deadlineMs?: number };
+type Options = Mode & { worker?: URL; recorder?: Recorder; campaignId?: string; deadlineMs?: number; ledger?: Ledger };
 const planBinding = '{{nodes.validate_plan.content}}';
 const trialsBinding = mandatory.map((_, index) => `{{nodes.case_${index + 1}.content}}`);
 
@@ -40,9 +43,13 @@ function investigationGraph(model: string, report: Report, end: number, options:
       const item = casesFor(plan.orderedScenarios.map(entry => entry.scenario))[slot];
       const remaining = Math.floor(end - performance.now());
       if (!item || remaining <= 0) throw new Error('Case unavailable');
-      const result = await executeCase(item, Math.min(remaining, 10_000), options.worker);
+      const { ledger } = options;
+      const ready = ledger?.pause ? () => ledger.pause!(`running:${item.caseId}`, ledger.id) : undefined;
+      const context = ledger && { scratch: resolve('.aftershock', ledger.id, 'scratch'), ready };
+      const execute = () => executeCase(item, Math.min(remaining, 10_000), options.worker, context);
+      const result = ledger ? await ledger.experiment(item, execute) : await execute();
       options.recorder?.completed(result);
-      report.trials.push(result);
+      report.trials[slot] = result;
       return result;
     },
   });
@@ -69,7 +76,7 @@ function investigationGraph(model: string, report: Report, end: number, options:
     },
   });
   return defineWorkflow({
-    name: 'Aftershock investigation', version: '1', stepDefaults: { retry: { maxAttempts: 1 } },
+    name: 'Aftershock investigation', version: workflowVersion, stepDefaults: { retry: { maxAttempts: 1 } },
     steps: [
       inputStep(),
       agentStep('planner', role('planner', 'Aftershock Planner', plannerInstructions)),
@@ -92,12 +99,20 @@ export async function investigate(options: Options): Promise<Report> {
   const report: Report = {
     campaignId: options.campaignId ?? randomUUID(), mode: options.mode, startedAt: new Date().toISOString(),
     completedAt: '', durationMs: 0, agents: [], steps: [], trials: [], summary: aggregate([]),
-    decision: 'HOLD', errors: [], limitations: ['No repair or recovery attempted.'],
+    decision: 'HOLD', errors: [], limitations: ['No repair attempted.'],
   };
   if (options.mode === 'offline') report.limitations.push('Deterministic model fixtures, not live reasoning.');
   let stage = 'provider configuration';
   try {
-    const models = createModels(options, signal);
+    const { ledger } = options;
+    const history = ledger?.prior.history;
+    if (history && ledger) {
+      report.steps = history.previousSteps.map(step => step.nodeId);
+      report.trials = [...ledger.prior.trials];
+      if (ledger.prior.agents[0]) report.plan = parsePlan(ledger.prior.agents[0].output);
+      if (ledger.prior.agents[1]) report.diagnosis = validateDiagnosis(ledger.prior.agents[1].output, report.trials);
+    }
+    const models = createModels(options, signal, ledger);
     report.agents = models.metrics;
     stage = 'workflow setup';
     const app = createOmega({
@@ -105,17 +120,22 @@ export async function investigate(options: Options): Promise<Report> {
       journal: { store: new InMemoryOmegaDurableTaskJournalStore(), runId: report.campaignId },
     });
     const graph = investigationGraph(models.provider.id, report, start + limit, options);
-    const run = await app.runWorkflow(graph, { invariant, catalog }, {
-      signal, maxConcurrency: 1, nodeCache: false,
-      onEvent(event) {
+    const execution = {
+      signal, maxConcurrency: 1, nodeCache: false as const,
+      async onEvent(event: AgentWorkflowStreamEvent) {
+        ledger?.link(event.workflowRunId);
         report.workflowRunId = event.workflowRunId;
         if (event.kind === 'workflow.step.started' && event.nodeId) stage = event.nodeId;
         if (event.kind === 'workflow.step.finished' && event.nodeId) report.steps.push(event.nodeId);
         if (event.kind === 'workflow.checkpointed' && event.checkpoint) {
+          await ledger?.checkpoint(event.checkpoint);
           options.recorder?.checkpoint(event.workflowRunId, event.checkpoint);
         }
       },
-    });
+    };
+    const run = history
+      ? await app.resumeWorkflow(graph, history.checkpoint.state.input, { ...execution, ...history })
+      : await app.runWorkflow(graph, input, execution);
     if (run.status !== 'succeeded' || signal.aborted || report.agents.length !== 2) {
       report.errors.push(models.failure ?? `Workflow failed at ${stage}.`);
     } else if (run.output === 'HEALTHY' || run.output === 'REPAIR_REQUIRED') {
