@@ -4,7 +4,8 @@ Aftershock asks whether a local CI ticket worker can recover when the inbox
 saves a ticket but the worker never receives the reply. A retry must return
 that ticket's ID without creating a second row.
 
-**Milestone B.3:** a local crash simulator, independent verifier and resumable
+**Milestone C.1:** isolated headless Tirion probes alongside a local crash
+simulator, independent verifier and resumable
 two-agent Omega investigation workflow. The sample deliberately keys writes by delivery
 ID, so a redelivery can create a duplicate. Investigations are read-only with
 respect to the application: no automatic repair, publication or PR creation.
@@ -214,6 +215,65 @@ model answers are deterministic fixtures. This demo does not contact a provider.
   records. Digests detect accidental changes, not malicious local rewriting.
   Scratch databases from an abrupt exit are discarded on validated resume.
   No distributed failover, automatic retry of held campaigns or repair is included.
+
+## Milestone C.1: headless Tirion probes
+
+These are **opt-in live sessions** and may incur model charges. They are not
+part of `npm test`, the campaign demo or CI. Run from a trusted local macOS or
+Ubuntu checkout with a reviewed `HEAD` and Tirion already signed in using its
+normal user settings and protected credential store. Check `tirion --version`
+and `tirion help headless` first. Aftershock uses `/usr/bin/git` and defaults
+to `~/.local/bin/tirion` in the OS user's home. `AFTERSHOCK_TIRION_PATH` may
+select that absolute path, `/usr/local/bin/tirion` or `/usr/bin/tirion` only.
+Use a real executable, not a symlink or writable shared installation.
+
+```sh
+npm run tirion:probe
+npm run tirion:edit-probe
+```
+
+- **Read:** Ask mode reads `README.md` and `src/job-identity.ts`. A completed
+  structured answer must mention repository, build and job; this is a
+  connectivity check, not a semantic proof. No change is permitted.
+- **Edit:** Build mode writes just `tests/aftershock-probe.test.ts`. It must
+  reproduce a reviewed test template. Aftershock checks the exact source and
+  the reviewed `jobKey` implementation digest before running the single file
+  with Node permissions, narrow read grants and no inherited credentials or
+  npm hooks. Any other generated code is held, not executed. Re-review the
+  digest if `jobKey` changes. This is not a sandbox for arbitrary programs.
+
+Both use [Tirion headless mode](https://www.tirioncode.com/docs/automation/)
+with `--access workspace`, `--prompt-permission-mode fail-on-ask`, an ephemeral
+session, required shell sandbox, no subagents, and only `read_slice` plus
+`write_file` for the edit. No shell, Git, web or publishing tools are allowed.
+Saved policy is still in effect: review your Tirion settings and hooks. Any
+required interactive approval stops the probe instead of being auto-approved.
+Only the OS user's HOME, a fixed system PATH and locale are supplied. No
+`.env`, provider key, GitHub or Sonar environment variable is forwarded.
+Environment-only sign-ins and custom Tirion homes are not supported. The CLI
+has a six-request turn cap and 90/120 second read/edit deadlines. An outer
+watchdog adds five seconds for shutdown. Aftershock never retries the session.
+
+Each operation creates `.aftershock/repairs/<operation-id>/` exclusively. A
+private shallow local Git repository supplies a detached worktree of the
+verified commit, not the dirty checkout or its remotes. No untracked files,
+campaign state or installed dependencies are copied. The base preflight
+rejects links and known private paths; this is not a secret scanner. Use only
+reviewed commits. The disposable `sample/` directory and its `writer.ts` are
+read-only during the prompt to block normal writes and replacements. This is
+not isolation from a hostile process running as the same OS user. The
+workspace permission is not a per-file write sandbox:
+the independent validator checks HEAD, index, modes, links, ignored and
+untracked entries, and file contents after the run. It also compares primary
+HEAD, index and tracked/nonignored files with their pre-run snapshot.
+
+A successful probe removes the disposable tree and private Git store. The
+sanitized `result.json` remains private; it never stores the answer, session
+ID, stderr or raw provider errors. `HOLD` exits nonzero. Failed or interrupted
+workspaces are left for manual review. Inspect `intent.json`, `workspace.json`
+and `tree/` before cleanup; `reconcileWorkspace` inspects an existing ID without
+reissuing an edit. Never treat a missing result as a successful operation.
+No probe edits `sample/writer.ts`, invokes Omega or publishes a repair.
 
 Keep credentials and raw traces private. Use `.aftershock/` for local state
 and `runs/` only for reviewed, sanitized evidence. Nothing publishes by default.

@@ -18,6 +18,8 @@
     "campaign:status": "node scripts/investigate.ts status",
     "campaign:resume": "node scripts/investigate.ts resume",
     "campaign:demo": "node scripts/campaign-demo.ts",
+    "tirion:probe": "node scripts/tirion-probe.ts read",
+    "tirion:edit-probe": "node scripts/tirion-probe.ts edit",
     "check:sqlite": "node --input-type=module -e \"import 'node:sqlite'\""
   },
   "dependencies": {
