@@ -4,11 +4,12 @@ Aftershock asks whether a local CI ticket worker can recover when the inbox
 saves a ticket but the worker never receives the reply. A retry must return
 that ticket's ID without creating a second row.
 
-**Milestone C.1:** isolated headless Tirion probes alongside a local crash
-simulator, independent verifier and resumable
-two-agent Omega investigation workflow. The sample deliberately keys writes by delivery
-ID, so a redelivery can create a duplicate. Investigations are read-only with
-respect to the application: no automatic repair, publication or PR creation.
+**Milestone C.2:** the local crash simulator, independent verifier and resumable
+two-agent Omega investigation can now hand a verified failure to an isolated
+Tirion repair session. The sample deliberately keys writes by delivery ID, so a
+redelivery can create a duplicate. Investigation commands remain read-only with
+respect to the application. Only an explicit repair command can produce a
+private candidate. Nothing publishes, commits or opens a PR.
 
 ## Run locally
 
@@ -214,7 +215,8 @@ model answers are deterministic fixtures. This demo does not contact a provider.
   same checkout content. Restore a trusted backup for corruption or missing
   records. Digests detect accidental changes, not malicious local rewriting.
   Scratch databases from an abrupt exit are discarded on validated resume.
-  No distributed failover, automatic retry of held campaigns or repair is included.
+  No distributed failover or automatic retry of held campaigns is included.
+  Resuming an investigation does not authorize a repair.
 
 ## Milestone C.1: headless Tirion probes
 
@@ -274,6 +276,116 @@ workspaces are left for manual review. Inspect `intent.json`, `workspace.json`
 and `tree/` before cleanup; `reconcileWorkspace` inspects an existing ID without
 reissuing an edit. Never treat a missing result as a successful operation.
 No probe edits `sample/writer.ts`, invokes Omega or publishes a repair.
+
+## Milestone C.2: autonomous repair candidates
+
+Run from the repository root, with a reviewed Git `HEAD` and `npm ci` complete.
+The sample, harness, verifier, investigation inputs and dependencies must match
+that revision. Do not use a working copy of the sample to test a proposed fix.
+
+```sh
+npm run repair:offline
+npm run repair:list
+npm run repair:status -- <repair-id>
+npm run repair:diff -- <repair-id>
+```
+
+Each `repair:offline` or `repair:live` starts a new **investigation**, not
+necessarily a new edit. Offline runs real Omega workflows, worker processes,
+SQLite trials and Git, with deterministic Planner, Investigator and Tirion
+fixtures and **zero external model requests**. `tests/fixtures/repair.ts` adapts
+the existing positive-control worker into a synthetic candidate. Its model step
+is simulated. A fixture patch is a pipeline exercise, not evidence of live model
+performance. `repair:diff` prints untrusted private source for local review;
+do not pipe it into a shell.
+
+### First live run (opt in, potentially billable)
+
+1. Configure the B.1 provider and model in the ignored `.env`. Confirm the C.1
+   trusted Tirion executable, user sign-in and reviewed local settings. The
+   Omega key is **not** passed to Tirion. Check `npm run repair:list` for
+   unresolved work first.
+2. Run **one** command: `npm run repair:live`. To lower the Tirion request
+   cap, use `npm run repair:live -- --max-requests 8` instead (integer 1–12,
+   default 12). There is no fallback to offline mode. Live commands are never
+   part of the test suite or CI.
+3. Inspect the printed repair ID with `repair:status` and `repair:diff` above.
+   `HOLD` exits nonzero for a run or status check. Do not rerun a live command
+   to resume an edit: even when the edit is deduplicated, another investigation
+   may incur charges.
+
+### Omega handoff and eligibility
+
+`src/repair/workflow.ts` composes two serial registered Omega tools, with one
+attempt each, no node cache and separate timeouts. The investigation tool runs
+B.3's durable graph unchanged (up to two live Omega requests). The repair tool
+receives only the campaign ID, decision, mode and request count. Neither agent
+can choose executable paths, a workspace, commands or access.
+
+- `HEALTHY` → `NO_REPAIR_NEEDED`; `HOLD` → preserve evidence and stop.
+  Neither starts Tirion nor creates an operation worktree.
+- `REPAIR_REQUIRED` → reopen the campaign SQLite snapshot, verify its version,
+  integrity manifest, completed Omega history, validated agent answers and nine
+  distinct case receipts. Re-run the independent verifier, citation, passing
+  control, reproduction and decision checks. A JSON report cannot authorize an
+  edit. The broad campaign source digest must still match. A second check compares
+  tested files to the base Git blobs, including the sample, harness, verifier,
+  job identity, scenarios and Omega sources. Generated `runs/` evidence is not
+  part of the tested source. Local orchestration code is bound by the campaign
+  digest, not copied into the candidate; the worktree is the committed revision.
+- Build one bounded JSON request for all related failures: actual case IDs,
+  commit receipts, stored rows and logical keys, replies, termination and
+  overlap evidence, passing controls and validated Investigator advice. Tirion
+  must inspect the implementation, write a regression first and choose its own
+  repair. No patch or replacement line is supplied by the live controller.
+
+Tirion runs in C.1's private detached worktree with Build mode, workspace access,
+`fail-on-ask`, required sandbox, ephemeral state, no memory saving or subagents,
+and **only** `read_slice` and `apply_patch`. The CLI timeout is 240 seconds
+plus a five-second outer shutdown allowance. It may not run Git, a shell or tests.
+C.1 probes retain their writer protection. During repair only `sample/writer.ts`
+and `tests/regression/retry.test.ts` are eligible for acceptance. These limits
+are checked independently after execution, not a per-file OS sandbox.
+
+### Durable state, artifacts and recovery
+
+`.aftershock/repairs/repairs.sqlite` stores outer Omega checkpoints, campaign
+links and atomic lifecycle records. A separate SQLite writer lock serializes
+local repair activity. The fingerprint binds base SHA, campaign source digest,
+target, contract version and canonical scenario/finding sets, not timestamps,
+model text, ticket UUIDs or run IDs. Offline and live have separate candidates.
+Repeated matching campaigns link to the first operation (`linkedCampaignId`
+identifies the later investigation). One attempt is supported; no automatic retry.
+
+`ELIGIBLE → WORKSPACE_READY → TIRION_RUNNING → VALIDATING → CANDIDATE_READY`.
+The launch intent is durable before starting the child. On restart, list or
+inspect the existing ID. Reconciliation checks ownership, recorded process and
+workspace state; an uncertain launch or partial edit is marked `INTERRUPTED`
+then `HOLD`, never silently overwritten or reissued. An intact completion
+receipt and matching digests allow deterministic artifact validation to finish
+without another session. A held operation can block later attempts on the same
+base. Preserve the private directory and investigate manually. Missing or
+incompatible campaign state fails closed; an interrupted B.3 investigation can
+still be recovered with `campaign:resume` without launching Tirion.
+
+Under `.aftershock/repairs/<repair-id>/`, `intent.json`, `workspace.json` and
+`request.json` bind the private `repository.git/` and `tree/` to the operation.
+`result.json` summarizes the outcome. The SQLite ledger is authoritative.
+`candidate.patch` includes **both** the writer and initially untracked test.
+`candidate-manifest.json` records the base, mode, SHA-256 before/after file
+hashes and patch digest. A separate temporary Git index generates the patch;
+Aftershock actually applies it to clean base files and compares both digests.
+Neither the primary checkout nor the candidate index is staged.
+
+**`CANDIDATE_READY` means structural checks passed, not that the fix works.**
+The checks include a nonexecuting TypeScript and test/assertion screen,
+filesystem inventory, modes, links, protected paths, private Git metadata and
+primary checkout integrity. They do not prove test quality, edit order or
+correctness. Generated repair code is never executed in C.2. C.3 must independently
+verify the regression, replay and controls before any review recommendation;
+the real SonarQube Cloud gate remains required. Trust the base, local settings
+and filesystem: local hashes cannot defeat malicious same-user rewrites or
+provide distributed exactly-once execution.
 
 Keep credentials and raw traces private. Use `.aftershock/` for local state
 and `runs/` only for reviewed, sanitized evidence. Nothing publishes by default.

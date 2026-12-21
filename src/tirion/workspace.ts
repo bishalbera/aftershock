@@ -9,7 +9,7 @@ export type Workspace = {
   initial: Baseline; primary: string; metadata: string;
 };
 
-function privateDirectory(path: string, create: boolean) {
+export function privateDirectory(path: string, create: boolean) {
   const stat = lstatSync(path, { throwIfNoEntry: false });
   if (!stat && create) mkdirSync(path, { mode: 0o700 });
   else if (!stat?.isDirectory() || stat.uid !== process.getuid!() || (stat.mode & 0o022)) throw new Error('Unsafe directory');
@@ -51,11 +51,14 @@ export function createWorkspace(checkout: string, id: string = randomUUID()) {
 }
 
 // Reopen for inspection only. Missing or partial manifests never trigger a new edit.
-export function reconcileWorkspace(root: string, id: string) {
+export function reconcileWorkspace(root: string, id: string, expectedDigest?: string) {
   const paths = location(root, id, false);
   const manifest = join(paths.directory, 'workspace.json');
-  if (!lstatSync(manifest).isFile()) throw new Error('Missing workspace record');
-  const { initial, primary, metadata } = JSON.parse(readFileSync(manifest, 'utf8'));
+  const stat = lstatSync(manifest);
+  if (!stat.isFile() || stat.nlink !== 1 || stat.size > 4_000_000) throw new Error('Unsafe workspace record');
+  const contents = readFileSync(manifest, 'utf8');
+  if (expectedDigest && digest(contents) !== expectedDigest) throw new Error('Workspace record changed');
+  const { initial, primary, metadata } = JSON.parse(contents);
   const workspace: Workspace = { ...paths, initial, primary, metadata };
   const inspection = inspectWorkspace(workspace, 'read');
   return { workspace, inspection };
@@ -67,8 +70,13 @@ export function inspectWorkspace(workspace: Workspace, policy: Policy) {
   if (owned.directory !== directory || owned.repository !== repository || owned.tree !== tree) throw new Error('Wrong workspace');
   if (![tree, repository].every(path => lstatSync(path).isDirectory())) throw new Error('Workspace replaced');
   const primaryUnchanged = primarySnapshot(root) === primary;
+  // Do not run Git against a repository whose private configuration, refs,
+  // index or object store changed while the agent was active.
+  if (digest(JSON.stringify(inventory(repository))) !== workspace.metadata) {
+    return { primaryUnchanged, changedFiles: ['.git'], treeValid: false, valid: false };
+  }
   const result = validateChanges(tree, initial, policy);
-  return { ...result, primaryUnchanged, valid: result.valid && primaryUnchanged };
+  return { ...result, primaryUnchanged, treeValid: result.valid, valid: result.valid && primaryUnchanged };
 }
 
 // Block ordinary writes and atomic replacements while the probe has tools.
@@ -106,7 +114,7 @@ export function protectWriter<T>(workspace: Workspace, run: () => Promise<T>) {
 export function cleanupWorkspace(workspace: Workspace, verifiedTest?: string) {
   const { tree, repository } = workspace;
   const inspection = inspectWorkspace(workspace, verifiedTest === undefined ? 'read' : 'edit');
-  if (!inspection.valid || digest(JSON.stringify(inventory(repository))) !== workspace.metadata) {
+  if (!inspection.valid) {
     throw new Error('Unreviewed changes');
   }
   if (verifiedTest !== undefined) {

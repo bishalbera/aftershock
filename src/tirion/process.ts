@@ -4,6 +4,7 @@ export type ProcessFailure = 'cancelled' | 'timeout' | 'output-limit' | 'launch'
 export type ProcessResult = { code: number | null; stdout: string; failure?: ProcessFailure };
 export type Invocation = {
   cwd: string; env: NodeJS.ProcessEnv; timeoutMs: number; signal?: AbortSignal;
+  onSpawn?: (pid: number) => void;
 };
 export type Runner = (args: string[], options: Invocation) => Promise<ProcessResult>;
 
@@ -50,6 +51,9 @@ export function runBounded(executable: string, args: string[], options: Invocati
       if (errors > 64 * 1024) stop('output-limit');
     });
     child.once('error', () => stop('launch'));
+    if (child.pid && options.onSpawn) {
+      try { options.onSpawn(child.pid); } catch { stop('launch'); }
+    }
     child.once('close', (code, termination) => {
       clearTimeout(deadline);
       signal?.removeEventListener('abort', abort);

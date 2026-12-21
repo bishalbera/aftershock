@@ -20,6 +20,11 @@
     "campaign:demo": "node scripts/campaign-demo.ts",
     "tirion:probe": "node scripts/tirion-probe.ts read",
     "tirion:edit-probe": "node scripts/tirion-probe.ts edit",
+    "repair:offline": "node scripts/repair.ts offline",
+    "repair:live": "node scripts/repair.ts live",
+    "repair:list": "node scripts/repair.ts list",
+    "repair:status": "node scripts/repair.ts status",
+    "repair:diff": "node scripts/repair.ts diff",
     "check:sqlite": "node --input-type=module -e \"import 'node:sqlite'\""
   },
   "dependencies": {

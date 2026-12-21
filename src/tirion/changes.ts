@@ -20,7 +20,7 @@ export function inventory(root: string) {
       const stat = lstatSync(absolute);
       if (++count > 5000 || path.length > 512) throw new Error('Tree too large');
       if (stat.isDirectory()) {
-        files[path] = 'directory';
+        files[path] = `directory:${stat.mode}`;
         visit(path);
       } else if (stat.isFile() && stat.nlink === 1 && stat.size <= 16_000_000) {
         files[path] = `${stat.mode}:${digest(readFileSync(absolute))}`;
@@ -45,8 +45,8 @@ export function baseline(tree: string, base: string): Baseline {
 }
 
 function allowed(path: string, policy: Policy, files: Inventory) {
-  if (policy === 'repair' && path === 'tests/regression' && files[path] === 'directory') {
-    return !!files['tests/regression/retry.test.ts'];
+  if (policy === 'repair' && path === 'tests/regression' && files[path]?.startsWith('directory:')) {
+    return !!files[policies.repair[1]] && (Number(files[path].split(':')[1]) & 0o7022) === 0;
   }
   if (!(policies[policy] as readonly string[]).includes(path)) return false;
   const mode = Number(files[path]?.split(':')[0]);

@@ -90,11 +90,31 @@ export function restore(db: DatabaseSync, id: string, mode: string, model: strin
   const row = metadata(db, id);
   if (row.status !== 'running') throw new Hold('Campaign is terminal. Inspect campaign:status instead.');
   if (row.mode !== mode || row.model !== model) throw new Hold('Execution mode or model changed. Use the original configuration.');
+  return validatedHistory(db, id, row);
+}
+
+// The repair gate reads a terminal campaign, never resumes or mutates it.
+export function completedEvidence(db: DatabaseSync, id: string) {
+  const row = metadata(db, id);
+  if (row.status !== 'completed') throw new Hold('Investigation not completed.');
+  const saved = validatedHistory(db, id, row);
+  const { checkpoint, previousSteps } = saved.history;
+  const pending = db.prepare(`SELECT 1 FROM attempts a LEFT JOIN experiments e ON e.logical_id=a.logical_id
+    WHERE a.status NOT IN ('completed','interrupted') OR a.ended IS NULL OR e.attempt IS NULL`).get();
+  if (pending || checkpoint.phase !== 'finished' || previousSteps.at(-1)?.nodeId !== 'final' ||
+      previousSteps.filter(step => step.nodeId.startsWith('case_')).length !== saved.trials.length ||
+      saved.agents.length !== 2 || previousSteps.some(step => step.status !== 'succeeded')) {
+    throw new Hold('Incomplete campaign history.');
+  }
+  return { ...saved, row };
+}
+
+function validatedHistory(db: DatabaseSync, id: string, row: ReturnType<typeof metadata>) {
   const { revision, digest } = sourceIdentity();
   if (revision !== row.revision || digest !== row.digest) throw new Hold('Tested revision or source content changed. Restore the original checkout.');
   verifyManifest(db);
   const history = historyFor(db);
-  const agents = restoredAgents(db, mode, history);
+  const agents = restoredAgents(db, String(row.mode), history);
   const trials = restoredTrials(db, id, digest, history, agents);
   return { history, agents, trials };
 }

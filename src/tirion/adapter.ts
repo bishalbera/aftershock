@@ -30,7 +30,7 @@ function classify(code: number | null, classification: string): Failure {
 }
 
 // Never pass through raw answers, session identifiers, errors or diagnostic text.
-export function parseResult(operation: Operation, result: ProcessResult): AgentResult {
+export function parseResult(operation: Operation | 'repair', result: ProcessResult): AgentResult {
   const { code: exitStatus, stdout, failure } = result;
   if (failure) return { exitStatus, failure };
   let data;
@@ -77,13 +77,30 @@ export async function version(run: Runner, cwd: string, signal?: AbortSignal) {
 export async function headless(run: Runner, cwd: string, operation: Operation, signal?: AbortSignal) {
   const read = operation === 'read';
   const seconds = read ? 90 : 120;
-  const args = [
-    '--mode', read ? 'ask' : 'build', '--access', 'workspace', '--prompt-permission-mode', 'fail-on-ask',
-    '--shell-sandbox', 'required', '--no-subagents', '--no-memory-auto-save', '--ephemeral', '--quiet',
-    '--allow-tool', 'read_slice', '--max-model-requests', '6', '--format', 'result-json', '--timeout', String(seconds),
-  ];
-  if (!read) args.push('--allow-tool', 'write_file');
+  const args = argumentsFor(read, seconds, 6);
   args.push('--prompt', read ? readPrompt : editPrompt);
   const result = await run(args, { cwd, env: tirionEnvironment(), timeoutMs: (seconds + 5) * 1000, signal });
   return parseResult(operation, result);
+}
+
+function argumentsFor(read: boolean, seconds: number, requests: number, editTool: 'write_file' | 'apply_patch' = 'write_file') {
+  const args = [
+    '--mode', read ? 'ask' : 'build', '--access', 'workspace', '--prompt-permission-mode', 'fail-on-ask',
+    '--shell-sandbox', 'required', '--no-subagents', '--no-memory-auto-save', '--ephemeral', '--quiet',
+    '--allow-tool', 'read_slice', '--max-model-requests', String(requests), '--format', 'result-json', '--timeout', String(seconds),
+  ];
+  if (!read) args.push('--allow-tool', editTool);
+  return args;
+}
+
+export async function repairSession(run: Runner, cwd: string, prompt: string, requests: number,
+  onSpawn: (pid: number) => void, signal?: AbortSignal) {
+  if (!Number.isSafeInteger(requests) || requests < 1 || requests > 12 || !prompt.startsWith('You are the repair engineer for Aftershock.') ||
+      Buffer.byteLength(prompt) > 36_000) throw new Error('Invalid repair bounds');
+  const args = argumentsFor(false, 240, requests, 'apply_patch');
+  args.push('--prompt', prompt);
+  const result = await run(args, { cwd, env: tirionEnvironment(), timeoutMs: 245_000, signal, onSpawn });
+  const agent = parseResult('repair', result);
+  if (!agent.failure && agent.modelSteps! > requests) agent.failure = 'invalid-result';
+  return agent;
 }
