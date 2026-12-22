@@ -1,11 +1,11 @@
 // Runs in Node's test controller, not in a candidate test process. Never forward
 // test stdout, error messages, stacks or arbitrary assertion operands.
 import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type test from 'node:test';
 import type { Result } from '../../verifier/index.ts';
+import { readObservations } from './command-scratch.ts';
 
 type TestEvent = { type: 'test:pass'; data: test.EventData.TestPass } |
   { type: 'test:fail'; data: test.EventData.TestFail } |
@@ -24,13 +24,8 @@ export function operandDigest(actual: unknown, expected: unknown, operator: unkn
 
 export type Observation = { name: string; result: Result };
 function observations(): Observation[] {
-  const directory = process.env.TMPDIR;
-  if (!directory || process.env.AFTERSHOCK_TEST_SCOPE !== 'regression') return [];
-  const file = join(directory, 'regression-observations.jsonl');
-  const stat = lstatSync(file, { throwIfNoEntry: false });
-  if (!stat) return [];
-  if (!stat.isFile() || stat.nlink !== 1 || stat.size > 64_000) throw new Error('Unsafe observation stream.');
-  return readFileSync(file, 'utf8').trimEnd().split('\n').map(line => JSON.parse(line) as Observation);
+  if (process.env.AFTERSHOCK_TEST_SCOPE !== 'regression') return [];
+  return readObservations(process.env.AFTERSHOCK_COMMAND_SCRATCH) as Observation[];
 }
 
 function failure(err: Error | undefined, file?: string) {
@@ -67,7 +62,8 @@ export default async function* report(source: AsyncIterable<TestEvent>) {
           file: data.file ? relative(process.cwd(), data.file) : '', failure: bad });
       }
     } else if (event.type === 'test:summary' && !event.data.file) {
-      yield JSON.stringify({ counts: event.data.counts, success: event.data.success, named, files: [...files].sort(), observations: observations() }) + '\n';
+      const sorted = [...files].sort((a, b) => a.localeCompare(b, 'en') || (a < b ? -1 : Number(a > b)));
+      yield JSON.stringify({ counts: event.data.counts, success: event.data.success, named, files: sorted, observations: observations() }) + '\n';
     }
   }
 }

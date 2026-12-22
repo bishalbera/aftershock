@@ -9,13 +9,14 @@ import { safePath } from '../../tirion/executables.ts';
 import { digest, git, verifyBase } from '../../tirion/git.ts';
 import { runBounded } from '../../tirion/process.ts';
 import type { Archive } from './archive.ts';
+import { commandScratch, createCommandScratch } from './command-scratch.ts';
 
 const [writer, regression] = policies.repair;
 const controller = fileURLToPath(new URL('../../../', import.meta.url));
 const runtime = ['@future-agi/omega-core', '@future-agi/omega-memory', '@future-agi/omega-sdk', '@future-agi/omega-studio-protocol'];
 const compiler = ['typescript', '@types/node', 'undici-types'];
 const toolLock = 'package-lock.json';
-const drivers = ['test-reporter.ts', 'replay-child.ts', 'test-observer.ts', 'watchdog.ts'];
+const drivers = ['test-reporter.ts', 'replay-child.ts', 'test-observer.ts', 'watchdog.ts', 'command-scratch.ts'];
 const put = (path: string, bytes: string | Buffer) => writeFileSync(path, bytes, { flag: 'wx', mode: 0o600 });
 
 function lockedPackages(tree: string) {
@@ -130,18 +131,20 @@ export async function runIn(trees: Trees, tree: Tree, args: string[], timeoutMs:
     if ([trees.before, trees.after].some(({ path, snapshot }) => treeSnapshot(path) !== snapshot) || drivers.some((name, i) =>
       digest(readFileSync(join(trees.scratch, name))) !== trees.driverDigests[i])) throw new Hold('Verification tree or driver changed during execution.');
   };
-  const home = mkdtempSync(join(trees.scratch, 'home-'));
-  const temp = mkdtempSync(join(trees.scratch, 'temp-'));
+  assertIntact();
+  const command = createCommandScratch(trees.scratch);
   try {
-    assertIntact();
+    const home = mkdtempSync(join(command.path, 'home-'));
+    const temp = mkdtempSync(join(command.path, 'temp-'));
     const started = performance.now();
     const result = await runBounded(process.execPath, args, { cwd: tree.path, timeoutMs, signal, cleanGroup: true,
       env: { HOME: home, TMPDIR: temp, PATH: safePath, LANG: 'C', AFTERSHOCK_TEST_SCOPE: scope,
-        AFTERSHOCK_VERIFY_OWNER: String(process.pid) } });
+        AFTERSHOCK_COMMAND_SCRATCH: command.binding, AFTERSHOCK_VERIFY_OWNER: String(process.pid) } });
     return { ...result, durationMs: Math.round(performance.now() - started) };
   } finally {
-    clean(home);
-    clean(temp);
+    // Never clean through a path that no longer denotes the owned workspace.
+    commandScratch(command.binding, trees.scratch);
+    clean(command.path);
     assertIntact();
   }
 }

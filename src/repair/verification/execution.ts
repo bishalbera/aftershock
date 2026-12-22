@@ -58,7 +58,8 @@ export function operations(archive: Archive, identity: string, trees: Trees) {
     checkReport(tests, data.command.code);
     if (full) {
       const expected = Object.keys(inventory(join(trees.after.path, 'tests')))
-        .filter(path => path.endsWith('.test.ts')).map(path => `tests/${path}`).sort();
+        .filter(path => path.endsWith('.test.ts')).map(path => `tests/${path}`)
+        .sort((a, b) => a.localeCompare(b, 'en') || (a < b ? -1 : Number(a > b)));
       if (!isDeepStrictEqual(tests.files, expected)) throw new Hold('The offline suite did not report all committed test files.');
       if (tests.counts.failed) throw new Rejected('The candidate fails the full offline suite.');
     }

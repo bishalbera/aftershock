@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { createCommandScratch } from '../src/repair/verification/command-scratch.ts';
 import { executeCase, mandatory } from '../src/omega/evidence.ts';
 import { runBounded } from '../src/tirion/process.ts';
 import { checkReport, compareRegression, compareReplay, readCase, readReplay } from '../src/repair/verification/judgment.ts';
@@ -11,18 +11,29 @@ import type { TestReport } from '../src/repair/verification/test-reporter.ts';
 import { deliveries } from '../src/scenarios.ts';
 import { fixtureCheckout } from './fixtures/repair-checkout.ts';
 
-const reporter = fileURLToPath(new URL('../src/repair/verification/test-reporter.ts', import.meta.url));
 const regression = 'tests/regression/retry.test.ts';
 
+function copiedDrivers(t: test.TestContext) {
+  const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'aftershock-regression-drivers-')));
+  t.after(() => rmSync(workspace, { recursive: true, force: true }));
+  for (const file of ['test-observer.ts', 'test-reporter.ts', 'command-scratch.ts']) {
+    copyFileSync(new URL(`../src/repair/verification/${file}`, import.meta.url), join(workspace, file));
+  }
+  return { workspace, reporter: join(workspace, 'test-reporter.ts'), preload: join(workspace, 'test-observer.ts') };
+}
+
 test('only completed named Node assertions from the proposed regression can substantiate baseline failure', async t => {
+  const { workspace, reporter } = copiedDrivers(t);
   const root = mkdtempSync(join(tmpdir(), 'aftershock-regression-report-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'tests/regression'), { recursive: true });
   const body = "import assert from 'node:assert/strict';\nimport test from 'node:test';\n";
   async function report(source: string) {
     writeFileSync(join(root, regression), body + source);
+    const { binding } = createCommandScratch(workspace);
     const result = await runBounded(process.execPath, ['--test', `--test-reporter=${reporter}`, regression], {
-      cwd: root, timeoutMs: 8_000, env: { HOME: root, TMPDIR: root, AFTERSHOCK_TEST_SCOPE: 'regression' },
+      cwd: root, timeoutMs: 8_000, env: { HOME: root, TMPDIR: root, AFTERSHOCK_TEST_SCOPE: 'regression',
+        AFTERSHOCK_COMMAND_SCRATCH: binding },
     });
     assert.equal(result.failure, undefined);
     return { code: result.code, tests: JSON.parse(result.stdout) as TestReport };
@@ -57,7 +68,9 @@ test('counting unrelated comma-separated input cannot substantiate a ticket regr
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'tests/regression'), { recursive: true });
   const faulty = new URL('./fixtures/faulty-worker.ts', import.meta.url);
-  const preload = fileURLToPath(new URL('../src/repair/verification/test-observer.ts', import.meta.url));
+  const { workspace, reporter, preload } = copiedDrivers(t);
+  // A usable-looking file in TMPDIR must not be read or appended to.
+  writeFileSync(join(root, 'regression-observations.jsonl'), 'untrusted temp stream');
   const observed = await executeCase(mandatory.find(item => item.scenario === 'lost-ack')!, 10_000, faulty);
   assert.deepEqual(observed.findings, ['duplicate-ticket', 'retry-id-changed']);
   for (const withTrial of [false, true]) {
@@ -72,9 +85,10 @@ test('counts comma-separated values', async () => {
     writeFileSync(join(root, regression), source);
     async function evaluate(input: string) {
       writeFileSync(join(root, 'input.txt'), input);
-      const scratch = mkdtempSync(join(root, 'input-observations-'));
+      const { binding } = createCommandScratch(workspace);
       const result = await runBounded(process.execPath, ['--import', preload, '--test', `--test-reporter=${reporter}`, regression], {
-        cwd: root, timeoutMs: 12_000, env: { HOME: scratch, TMPDIR: scratch, AFTERSHOCK_TEST_SCOPE: 'regression' },
+        cwd: root, timeoutMs: 12_000, env: { HOME: root, TMPDIR: root, AFTERSHOCK_TEST_SCOPE: 'regression',
+          AFTERSHOCK_COMMAND_SCRATCH: binding },
       });
       const report = JSON.parse(result.stdout) as TestReport;
       checkReport(report, result.code);
@@ -90,6 +104,7 @@ test('counts comma-separated values', async () => {
       assert.throws(() => compareRegression(before, after, [observed], source), /not supported|attribut/);
     });
   }
+  assert.equal(readFileSync(join(root, 'regression-observations.jsonl'), 'utf8'), 'untrusted temp stream');
 });
 
 test('the independent replay rejects missing observations, persistent duplicates and incorrect deduplication', async () => {

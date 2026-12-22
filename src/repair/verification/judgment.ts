@@ -52,7 +52,8 @@ export function compareRegression(before: TestReport, after: TestReport, baselin
   }
   const key = ({ nesting, name }: TestReport['named'][number]) => JSON.stringify([nesting, name]);
   const a = before.named.map(key), b = after.named.map(key);
-  if (new Set(a).size !== a.length || !isDeepStrictEqual(a.toSorted(), b.toSorted())) {
+  const compare = (left: string, right: string) => left.localeCompare(right, 'en') || (left < right ? -1 : Number(left > right));
+  if (new Set(a).size !== a.length || !isDeepStrictEqual(a.toSorted(compare), b.toSorted(compare))) {
     throw new Hold('The same named tests must run before and after.');
   }
   if (!before.counts.failed) throw new Rejected('The proposed regression passes on the unchanged writer.');

@@ -11,7 +11,7 @@ import { checkCandidate } from '../recovery.ts';
 import { requestFor } from '../request.ts';
 
 export const sha256 = /^[0-9a-f]{64}$/;
-const date = (value: string | undefined) => value ? Date.parse(value) : NaN;
+const date = (value: string | undefined) => value ? Date.parse(value) : Number.NaN;
 
 function receipt(row: RecordRow) {
   const { invocationIntent, processCompletedAt, completedAt, tirion } = row;
