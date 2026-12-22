@@ -497,4 +497,32 @@ credentials or host mounts. Local hashes do not resist malicious same-user rewri
 Keep credentials and raw traces private. Use `.aftershock/` for local state
 and `runs/` only for reviewed, sanitized evidence. Nothing publishes by default.
 
+## Overnight reliability demonstration
+
+```sh
+npm run overnight:smoke
+npm run overnight:preflight -- --max-requests 2
+# Explicit paid launch, after committing/reviewing the tested sources and configuring B.1:
+caffeinate -i npm run overnight:live -- --max-requests 2
+npm run overnight:report -- <shift-id>
+# Separate offline interruption and recovery demonstration:
+npm run campaign:demo
+```
+
+Smoke and preflight run four short batches with offline agent/quality fixtures, no
+network, and a measured storage estimate. Live targets 6.5 hours of measurement
+(not including startup/closeout). Each full batch has the existing nine cases;
+planner and rotated order alternate with one or three independent trials in flight.
+The shift runs the original sample writer as the vulnerable control, not the saved
+candidate. Two requests buy a Planner and a reserved final Investigator; a higher
+ceiling permits interim reviews only for new unexpected evidence, at most hourly.
+The main gate is read at both ends and does not interrupt the trials or approve a patch.
+
+Sanitized append-only JSONL and morning Markdown go to `runs/overnight/`. Private
+trial evidence and Omega checkpoints go to `.aftershock/overnight/`. The shift
+stops on cancellation, incomplete observations, source drift or resource limits;
+an interrupted log is not qualification. The shift does not resume itself. Use
+`campaign:demo` to demonstrate the existing short-campaign recovery, never by
+interrupting a qualification shift.
+
 [MIT License](LICENSE)

@@ -28,6 +28,10 @@
     "repair:verify": "node scripts/repair-verify.ts verify",
     "repair:verify-status": "node scripts/repair-verify.ts status",
     "quality:check": "node scripts/quality-check.ts",
+    "overnight:preflight": "node scripts/overnight.ts preflight",
+    "overnight:smoke": "node scripts/overnight.ts smoke",
+    "overnight:live": "node scripts/overnight.ts live",
+    "overnight:report": "node scripts/overnight.ts report",
     "check:sqlite": "node --input-type=module -e \"import 'node:sqlite'\""
   },
   "dependencies": {
