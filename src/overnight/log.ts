@@ -26,7 +26,7 @@ export type Event =
   | { event: 'unexpected'; batch: number; caseId: string; verdict: string; findings: string[]; evidenceRef: string }
   | { event: 'pilot'; estimate: Estimate }
   | ({ event: 'end' } & End);
-type Line = Event & { shiftId: string; revision: string; mode: 'smoke' | 'live'; at: string };
+export type Line = Event & { shiftId: string; revision: string; mode: 'smoke' | 'live'; at: string };
 
 function ensureSpace(path: string) {
   const { bavail, bsize } = statfsSync(path);

@@ -32,6 +32,7 @@
     "overnight:smoke": "node scripts/overnight.ts smoke",
     "overnight:live": "node scripts/overnight.ts live",
     "overnight:report": "node scripts/overnight.ts report",
+    "overnight:audit": "node scripts/overnight-audit.ts",
     "check:sqlite": "node --input-type=module -e \"import 'node:sqlite'\""
   },
   "dependencies": {

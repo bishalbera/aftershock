@@ -13,6 +13,16 @@ redelivery can create a duplicate. Investigation commands remain read-only with
 respect to the application. Only an explicit repair command can produce a
 private candidate. Nothing publishes, commits or opens a PR.
 
+## December 22 run
+
+[Read the audit and inspect the timestamped logs](runs/overnight/README.md) · [Original morning report](runs/overnight/bd8ab839-4bef-4a7c-a2f0-c0468033455a.md)
+
+The runner measured 138,170 trials over 6.5 hours. The final Investigator
+response failed validation, so the shift remained on hold. A separate local
+audit reconciled the saved evidence. Full reconciliation requires the original
+private observations. The linked audit includes instructions for checking the
+digest and recounting the trials.
+
 ## Run locally
 
 Use Node.js 22.18 or newer with npm. Node runs the TypeScript directly.
@@ -505,6 +515,7 @@ npm run overnight:preflight -- --max-requests 2
 # Explicit paid launch, after committing/reviewing the tested sources and configuring B.1:
 caffeinate -i npm run overnight:live -- --max-requests 2
 npm run overnight:report -- <shift-id>
+npm run overnight:audit -- <shift-id>  # offline, read-only reconciliation of saved evidence
 # Separate offline interruption and recovery demonstration:
 npm run campaign:demo
 ```
