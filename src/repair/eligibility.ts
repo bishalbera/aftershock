@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { contractVersion, hash, Hold, sourceIdentity } from '../campaign/identity.ts';
-import { completedEvidence } from '../campaign/restore.ts';
+import { archivedEvidence, completedEvidence } from '../campaign/restore.ts';
 import { openStore } from '../campaign/storage.ts';
 import { parsePlan } from '../omega/contracts.ts';
 import { decide, mandatory, validateDiagnosis } from '../omega/evidence.ts';
@@ -68,11 +68,25 @@ export function verifySource(base: string, sourceDigest: string, mode: Handoff['
 }
 
 export function eligibility(handoff: Handoff) {
+  return campaignEvidence(handoff);
+}
+
+export function historicalEligibility(handoff: Handoff, tree: string, base: string) {
+  verifyBase(tree, base);
+  const paths = git(tree, 'ls-tree', '-rz', '--name-only', base, '--',
+    'package.json', 'package-lock.json', 'src', 'sample', 'scripts', 'tests/fixtures')
+    .split('\0').filter(path => path.endsWith('.ts') || path === 'package.json' || path === 'package-lock.json')
+    .sort((a, b) => a.localeCompare(b, 'en'));
+  const identity = () => ({ revision: base, digest: hash(paths.map(path => [path, git(tree, 'show', `${base}:${path}`)])) });
+  return campaignEvidence(handoff, identity);
+}
+
+function campaignEvidence(handoff: Handoff, historical?: () => ReturnType<typeof sourceIdentity>) {
   const { campaignId, mode } = handoff;
   const db = openStore(campaignId, false, true);
   try {
     db.exec('BEGIN');
-    const { row, trials, agents, history } = completedEvidence(db, campaignId);
+    const { row, trials, agents, history } = historical ? archivedEvidence(db, campaignId, historical) : completedEvidence(db, campaignId);
     const plan = parsePlan(agents[0].output);
     const diagnosis = validateDiagnosis(agents[1].output, trials);
     const decision = decide(plan, trials, diagnosis);
@@ -86,7 +100,7 @@ export function eligibility(handoff: Handoff) {
     if (mode === 'offline' && row.model !== 'offline') throw new Hold('Wrong worker.');
     const baseCommit = String(row.revision);
     const sourceDigest = String(row.digest);
-    verifySource(baseCommit, sourceDigest, mode);
+    if (!historical) verifySource(baseCommit, sourceDigest, mode);
     const failures = trials.filter(t => t.verdict === 'FAIL');
     const affectedScenarios = scenarios.filter(name => failures.some(t => t.scenario === name));
     const verifiedFindings = affectedScenarios.map(scenario => ({ scenario,

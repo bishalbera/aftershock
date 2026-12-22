@@ -25,7 +25,7 @@ export function preserve(directory: string, name: string, content: string) {
 }
 
 export function inspectPatch(space: Workspace, phase: 'active' | 'archived' = 'active') {
-  const { valid, treeValid, changedFiles } = inspectWorkspace(space, 'repair');
+  const { valid, treeValid, changedFiles } = inspectWorkspace(space, 'repair', phase);
   const paths = changedFiles.filter(path => path !== 'tests/regression');
   // A completed candidate is pinned to its own base. Later user edits are
   // not edits by the terminated agent. Active/recovered validation checks both.

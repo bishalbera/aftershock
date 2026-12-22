@@ -4,7 +4,9 @@ Aftershock asks whether a local CI ticket worker can recover when the inbox
 saves a ticket but the worker never receives the reply. A retry must return
 that ticket's ID without creating a second row.
 
-**Milestone C.2:** the local crash simulator, independent verifier and resumable
+**Milestone C.3:** an archived repair can be verified locally against the exact
+historical Git base, without publishing it or rerunning Tirion. The local crash
+simulator, independent verifier and resumable
 two-agent Omega investigation can now hand a verified failure to an isolated
 Tirion repair session. The sample deliberately keys writes by delivery ID, so a
 redelivery can create a duplicate. Investigation commands remain read-only with
@@ -381,11 +383,100 @@ Neither the primary checkout nor the candidate index is staged.
 The checks include a nonexecuting TypeScript and test/assertion screen,
 filesystem inventory, modes, links, protected paths, private Git metadata and
 primary checkout integrity. They do not prove test quality, edit order or
-correctness. Generated repair code is never executed in C.2. C.3 must independently
-verify the regression, replay and controls before any review recommendation;
-the real SonarQube Cloud gate remains required. Trust the base, local settings
-and filesystem: local hashes cannot defeat malicious same-user rewrites or
-provide distributed exactly-once execution.
+correctness. Generated repair code is never executed in C.2. A separate C.3
+receipt can establish local behavior without changing the C.2 artifacts. The
+real SonarQube Cloud gate remains required before recommending remote review.
+
+## Milestone C.3: verify a saved candidate locally
+
+Run from the project root after `npm ci` (including dev dependencies). Policy 2
+requires Node.js 26.1 or newer to attribute harness calls to their active Node test.
+Use the same private `.aftershock/` state that holds the C.2 candidate and campaign.
+Review the entire patch, including any subprocess or filesystem behavior in both
+files. The following hash is an explicit acknowledgement of those exact bytes,
+not an approval inferred from the Tirion result:
+
+```sh
+npm run repair:diff -- <repair-id>
+# Compare the displayed patch to the file you review and hash:
+shasum -a 256 .aftershock/repairs/<repair-id>/candidate.patch
+npm run repair:verify -- <repair-id> --reviewed-patch <sha256>
+npm run repair:verify-status -- <repair-id>
+# JSON on stdout only; review before sharing:
+npm run --silent repair:verify-status -- <repair-id> --export
+# Inspect an old receipt without claiming a current-policy pass:
+npm run repair:verify-status -- <repair-id> --historical
+```
+
+Without a matching digest the command checks the archive and returns `HOLD`
+without executing the candidate. C.3 is a local Omega tool graph: it does not
+load `.env`, call a model, edit source, resume an investigation or invoke a live
+repair. `repair:verify-status` reads the latest versioned receipt; it does not
+repeat verification. A newer controller verifies the campaign source digest
+against the historical Git objects, not against its own checkout; incompatible
+history or dependencies are held rather than rebased or substituted.
+
+1. Check the C.2 ledger, successful launch receipt, original campaign history,
+   private worktree, exact patch paths and both file digests. Reconstruct two
+   independent Git trees from the recorded base: one with just the new test,
+   one with the exact patch. Keep the original C.2 result and manifest intact.
+2. Replay the nine recorded cases in both trees with the historical committed
+   harness and independent verifier. Compare the original findings, the replayed
+   rows and IDs, interruption and overlap evidence, and passing controls.
+3. Require the same named tests to run. A trusted preload records the committed
+   harness result inside each named test. Policy 2 accepts a conservative source
+   subset: a direct `runTrial` call with a literal retry scenario, documented
+   harness evidence bindings, and either direct comparison of final and pre-retry
+   rows (`lost-ack`) or direct comparison of the overlapping trial's row count to
+   one (`concurrent`). Match the Node assertion's source location and operand
+   digest to that exact test observation, then require duplicate-ticket evidence
+   from the same scenario in the independent replay. Neither a bare `2 !== 1`
+   nor an unrelated assertion after `runTrial` qualifies. Assertions outside the
+   supported subset, ambiguous source, skips and setup errors yield `HOLD`.
+   This verifies the supported data path, not arbitrary JavaScript equivalence or
+   the intentions of a test author. Both candidate tests and independent replay
+   must pass. Then run strict, no-emit TypeScript (ES2023 for `toSorted()`) and the
+   whole historical offline suite. Verification never installs packages or runs
+   npm hooks.
+
+### Restart and inspect
+
+Repeat the same `repair:verify` command, including the reviewed SHA-256, after
+interruption. The per-repair SQLite writer lock excludes competing verifiers.
+A private journal under `.aftershock/verifications/v2/<repair-id>/` binds exact
+historical base, patch and reconstructed trees, Node/tooling and policy versions.
+It commits each baseline or candidate case receipt together with the attempt
+transition, before the Omega checkpoint. Restart validates both archives, the
+journal and checkpoint history. Completed work keeps its receipt ID, including a
+case committed before its checkpoint; unfinished work is marked interrupted and
+rerun on clean inputs. This does not rerun the investigation or edit. A complete
+matching result is reused without executing generated code; missing or corrupt
+records and incompatible identities block instead of silently starting over.
+
+`LOCAL_PASS` exits 0 only for a current-policy local pass. `REJECTED` means a
+contradicted requirement or demonstrated failure; `HOLD` means unresolved,
+invalid or incomplete evidence. Both exit 1. An unfinished verification cannot
+become a pass. `--historical` deliberately exits 1 even when showing a v1
+`LOCAL_PASS`: the archived verdict is readable but never upgraded. None of these
+verdicts imply remote approval.
+
+The private receipt mirror includes the actual commands, result counts, tree
+identities, evidence digests and timings. `--export` emits only the versioned
+summary with tree identities, counts, verdict, recovery events and opaque
+receipt IDs/checksums. It omits local paths, test names, patch contents, ticket
+rows, prompts, databases, traces and credentials.
+
+**Execution boundary:** C.3 runs reviewed code as the current OS user. Temporary
+checkouts and copies of the locked installed packages exclude private project
+state. Fixed subprocess commands use a fresh private HOME and scratch directory,
+no inherited provider or publishing credentials, no coverage write path, and
+bounded output, deadlines, process-group cleanup and an orphan watchdog for
+owned commands. The SQLite/loopback harness
+still forks local workers. These are hygiene and integrity controls, not an OS
+sandbox: a hostile same-user program can access other local files, use the
+network or escape its process group. Do not authorize unreviewed code. For code
+that cannot be trusted, use a separate disposable OS account or VM with no
+credentials or host mounts. Local hashes do not resist malicious same-user rewrites.
 
 Keep credentials and raw traces private. Use `.aftershock/` for local state
 and `runs/` only for reviewed, sanitized evidence. Nothing publishes by default.

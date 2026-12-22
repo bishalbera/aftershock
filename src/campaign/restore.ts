@@ -95,9 +95,19 @@ export function restore(db: DatabaseSync, id: string, mode: string, model: strin
 
 // The repair gate reads a terminal campaign, never resumes or mutates it.
 export function completedEvidence(db: DatabaseSync, id: string) {
+  return completed(db, id, sourceIdentity);
+}
+
+// The archived repair gate supplies an identity reconstructed from verified Git
+// objects. Resume and active repair admission still require the running source.
+export function archivedEvidence(db: DatabaseSync, id: string, identity: () => ReturnType<typeof sourceIdentity>) {
+  return completed(db, id, identity);
+}
+
+function completed(db: DatabaseSync, id: string, identity: () => ReturnType<typeof sourceIdentity>) {
   const row = metadata(db, id);
   if (row.status !== 'completed') throw new Hold('Investigation not completed.');
-  const saved = validatedHistory(db, id, row);
+  const saved = validatedHistory(db, id, row, identity);
   const { checkpoint, previousSteps } = saved.history;
   const pending = db.prepare(`SELECT 1 FROM attempts a LEFT JOIN experiments e ON e.logical_id=a.logical_id
     WHERE a.status NOT IN ('completed','interrupted') OR a.ended IS NULL OR e.attempt IS NULL`).get();
@@ -109,8 +119,8 @@ export function completedEvidence(db: DatabaseSync, id: string) {
   return { ...saved, row };
 }
 
-function validatedHistory(db: DatabaseSync, id: string, row: ReturnType<typeof metadata>) {
-  const { revision, digest } = sourceIdentity();
+function validatedHistory(db: DatabaseSync, id: string, row: ReturnType<typeof metadata>, identity = sourceIdentity) {
+  const { revision, digest } = identity();
   if (revision !== row.revision || digest !== row.digest) throw new Hold('Tested revision or source content changed. Restore the original checkout.');
   verifyManifest(db);
   const history = historyFor(db);

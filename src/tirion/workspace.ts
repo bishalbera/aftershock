@@ -51,7 +51,7 @@ export function createWorkspace(checkout: string, id: string = randomUUID()) {
 }
 
 // Reopen for inspection only. Missing or partial manifests never trigger a new edit.
-export function reconcileWorkspace(root: string, id: string, expectedDigest?: string) {
+export function reconcileWorkspace(root: string, id: string, expectedDigest?: string, phase: 'active' | 'archived' = 'active') {
   const paths = location(root, id, false);
   const manifest = join(paths.directory, 'workspace.json');
   const stat = lstatSync(manifest);
@@ -60,16 +60,16 @@ export function reconcileWorkspace(root: string, id: string, expectedDigest?: st
   if (expectedDigest && digest(contents) !== expectedDigest) throw new Error('Workspace record changed');
   const { initial, primary, metadata } = JSON.parse(contents);
   const workspace: Workspace = { ...paths, initial, primary, metadata };
-  const inspection = inspectWorkspace(workspace, 'read');
+  const inspection = inspectWorkspace(workspace, 'read', phase);
   return { workspace, inspection };
 }
 
-export function inspectWorkspace(workspace: Workspace, policy: Policy) {
+export function inspectWorkspace(workspace: Workspace, policy: Policy, phase: 'active' | 'archived' = 'active') {
   const { tree, repository, initial, primary, root, directory, id } = workspace;
   const owned = location(root, id, false);
   if (owned.directory !== directory || owned.repository !== repository || owned.tree !== tree) throw new Error('Wrong workspace');
   if (![tree, repository].every(path => lstatSync(path).isDirectory())) throw new Error('Workspace replaced');
-  const primaryUnchanged = primarySnapshot(root) === primary;
+  const primaryUnchanged = phase === 'active' && primarySnapshot(root) === primary;
   // Do not run Git against a repository whose private configuration, refs,
   // index or object store changed while the agent was active.
   if (digest(JSON.stringify(inventory(repository))) !== workspace.metadata) {

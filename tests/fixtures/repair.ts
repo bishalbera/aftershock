@@ -21,13 +21,26 @@ writeFileSync('tests/regression/retry.test.ts', `import assert from 'node:assert
 import test from 'node:test';
 import { runTrial } from '../../src/harness/index.ts';
 
-test('a committed ticket survives redelivery and overlap', async () => {
-  for (const scenario of ['lost-ack', 'concurrent'] as const) {
-    const { verdict, evidence } = await runTrial(scenario);
-    assert.equal(verdict, 'PASS');
-    assert.equal(evidence.rows?.length, 1);
-    for (const reply of evidence.replies) assert.equal(reply.ticketId, evidence.rows![0].ticketId);
-  }
+test('a committed ticket survives redelivery', async () => {
+  const { verdict, evidence } = await runTrial('lost-ack');
+  const { commit, beforeRetry, rows, replies } = evidence;
+  assert.equal(evidence.stoppedBy, 'SIGKILL');
+  assert.equal(beforeRetry?.length, 1);
+  const original = beforeRetry[0].ticketId;
+  assert.equal(commit?.ticketId, original);
+  assert.deepEqual(rows, beforeRetry);
+  assert.deepEqual(replies, [{ deliveryId: 'delivery-2', ticketId: original }]);
+  assert.equal(verdict, 'PASS');
+});
+
+test('overlapping deliveries return one stored ticket', async () => {
+  const { verdict, evidence } = await runTrial('concurrent');
+  const { overlap, rows, replies } = evidence;
+  assert.deepEqual(overlap?.toSorted(), ['delivery-1', 'delivery-2']);
+  assert.equal(rows?.length, 1);
+  const stored = rows[0].ticketId;
+  assert.deepEqual(replies.map(reply => reply.ticketId), [stored, stored]);
+  assert.equal(verdict, 'PASS');
 });
 `, { flag: 'wx' });
 // Borrow only the positive control's request headers. Keep the sample's

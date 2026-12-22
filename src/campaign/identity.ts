@@ -58,7 +58,7 @@ export function campaignDirectory(id: string, create = false) {
   return directory;
 }
 
-export function databaseFile(directory: string, name: 'campaign.sqlite' | 'owner.sqlite' | 'repairs.sqlite', create = false) {
+export function databaseFile(directory: string, name: 'campaign.sqlite' | 'owner.sqlite' | 'repairs.sqlite' | 'verification.sqlite', create = false) {
   const path = join(directory, name);
   const stat = lstatSync(path, { throwIfNoEntry: false });
   if (!stat && !create) throw new Hold('Missing campaign database. Historical B.2 reports are not resumable.');

@@ -10,7 +10,7 @@ export type Policy = keyof typeof policies;
 export type Inventory = Record<string, string>;
 
 // Walk ignored and empty directories too. Never follow links or open devices.
-export function inventory(root: string) {
+export function inventory(root: string, maxEntries = 5000) {
   const files: Inventory = Object.create(null);
   let count = 0;
   function visit(folder: string) {
@@ -18,7 +18,7 @@ export function inventory(root: string) {
       const path = join(folder, name);
       const absolute = join(root, path);
       const stat = lstatSync(absolute);
-      if (++count > 5000 || path.length > 512) throw new Error('Tree too large');
+      if (++count > maxEntries || path.length > 512) throw new Error('Tree too large');
       if (stat.isDirectory()) {
         files[path] = `directory:${stat.mode}`;
         visit(path);

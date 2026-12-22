@@ -25,11 +25,17 @@
     "repair:list": "node scripts/repair.ts list",
     "repair:status": "node scripts/repair.ts status",
     "repair:diff": "node scripts/repair.ts diff",
+    "repair:verify": "node scripts/repair-verify.ts verify",
+    "repair:verify-status": "node scripts/repair-verify.ts status",
     "check:sqlite": "node --input-type=module -e \"import 'node:sqlite'\""
   },
   "dependencies": {
     "@future-agi/omega-core": "1.5.0",
     "@future-agi/omega-memory": "1.5.0",
     "@future-agi/omega-sdk": "1.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "typescript": "5.9.3"
   }
 }

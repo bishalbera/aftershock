@@ -5,6 +5,7 @@ export type ProcessResult = { code: number | null; stdout: string; failure?: Pro
 export type Invocation = {
   cwd: string; env: NodeJS.ProcessEnv; timeoutMs: number; signal?: AbortSignal;
   onSpawn?: (pid: number) => void;
+  cleanGroup?: boolean;
 };
 export type Runner = (args: string[], options: Invocation) => Promise<ProcessResult>;
 
@@ -24,9 +25,7 @@ export function runBounded(executable: string, args: string[], options: Invocati
     const output: Buffer[] = [];
     let bytes = 0;
     let errors = 0;
-    function stop(reason: ProcessFailure) {
-      if (failure) return;
-      failure = reason;
+    function killGroup() {
       if (child.pid) {
         try {
           process.kill(-child.pid, 'SIGKILL');
@@ -34,6 +33,11 @@ export function runBounded(executable: string, args: string[], options: Invocati
           if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
         }
       }
+    }
+    function stop(reason: ProcessFailure) {
+      if (failure) return;
+      failure = reason;
+      killGroup();
       child.stdout.destroy();
       child.stderr.destroy();
     }
@@ -55,6 +59,7 @@ export function runBounded(executable: string, args: string[], options: Invocati
       try { options.onSpawn(child.pid); } catch { stop('launch'); }
     }
     child.once('close', (code, termination) => {
+      if (options.cleanGroup && !failure) killGroup();
       clearTimeout(deadline);
       signal?.removeEventListener('abort', abort);
       if (termination) failure ??= 'signal';

@@ -18,7 +18,8 @@ export function hold(db: DatabaseSync, row: RecordRow, failure: string) {
 
 function reopen(row: RecordRow) {
   if (!row.workspaceDigest || row.workspaceId !== row.repairId) throw new Hold('Missing workspace binding.');
-  const { workspace } = reconcileWorkspace(process.cwd(), row.repairId, row.workspaceDigest);
+  const { workspace } = reconcileWorkspace(process.cwd(), row.repairId, row.workspaceDigest,
+    row.state === 'CANDIDATE_READY' ? 'archived' : 'active');
   const intent = JSON.stringify({ id: row.repairId, base: row.baseCommit });
   if (row.baseCommit !== workspace.initial.base || readArtifact(workspace.directory, 'intent.json') !== intent ||
       digest(readArtifact(workspace.directory, 'request.json')) !== row.requestDigest) {
@@ -27,7 +28,7 @@ function reopen(row: RecordRow) {
   return workspace;
 }
 
-function checkCandidate(row: RecordRow) {
+export function checkCandidate(row: RecordRow) {
   const space = reopen(row);
   const patch = inspectPatch(space, row.state === 'CANDIDATE_READY' ? 'archived' : 'active');
   if (!patch.complete || !patch.after.every((value, i) => value === row.after?.[i])) throw new Hold('Candidate changed.');
