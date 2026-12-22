@@ -79,6 +79,22 @@ GitHub OIDC and gets the organization and project keys from the auth action.
 It analyzes `src/` and `sample/` as source and `tests/` as tests. The job fails
 if the quality gate fails or does not return a result within 300 seconds.
 
+Read main’s public gate for the exact committed `HEAD` without starting a scan:
+
+```sh
+npm run quality:check
+npm run --silent quality:check -- --json
+```
+
+The check uses the latest default-branch analysis only if its commit matches `HEAD`,
+then reads that analysis’s gate. Uncommitted edits are not covered. `MAIN_PASS`
+exits 0; `MAIN_FAIL` (with failing conditions) and `HOLD` (including a missing or
+mismatched scan) exit 1. Local repair verdicts are separate: even a green main
+leaves an unpublished candidate `UNSCANNED`. Independent reliability trials can
+continue regardless of the gate. Save the sanitized JSON output for reporting as
+needed; this opt-in command writes no files, uses no token or model, and is not
+run by tests or CI.
+
 ## Milestone B.1: live Omega connectivity probe
 
 After `npm ci`, set `OMEGA_MODEL` in the ignored `.env` file to an available
