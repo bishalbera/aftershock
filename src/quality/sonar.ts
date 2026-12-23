@@ -19,7 +19,7 @@ const malformed = () => new CloudError('SonarQube Cloud returned incomplete or m
 const object = (value: unknown) => value !== null && typeof value === 'object' && !Array.isArray(value) ?
   value as Record<string, unknown> : {};
 
-async function getJson(url: string, transport: typeof fetch, parent?: AbortSignal): Promise<unknown> {
+export async function getJson(url: string, transport: typeof fetch, parent?: AbortSignal): Promise<unknown> {
   const deadline = AbortSignal.timeout(deadlineMs);
   const signal = parent ? AbortSignal.any([deadline, parent]) : deadline;
   try {

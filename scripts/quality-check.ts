@@ -14,7 +14,7 @@ if (args.length && (args.length !== 1 || args[0] !== '--json')) {
     for (const condition of report.conditions.filter(item => item.status === 'ERROR')) {
       console.log(`- ${condition.scope}: ${condition.metric}, measured ${condition.actualValue}; fails when ${condition.comparator} ${condition.threshold}`);
     }
-    console.log(`Unpublished candidate: ${report.candidateGate}. ${report.nextAction}\n${report.dashboard}`);
+    console.log(`PR checks are separate. ${report.nextAction}\n${report.dashboard}`);
   }
   if (report.verdict !== 'MAIN_PASS') process.exitCode = 1;
 }

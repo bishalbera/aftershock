@@ -84,6 +84,22 @@ continue regardless of the gate. Save the sanitized JSON output for reporting as
 needed; this opt-in command writes no files, uses no token or model, and is not
 run by tests or CI.
 
+## Verify a pull request
+
+Use the pull request number and the full commit ID you reviewed. This example checks the original Tirion patch in [draft PR #1](https://github.com/bishalbera/aftershock/pull/1).
+
+```sh
+npm run --silent quality:pr -- 1 4cb5e11843a0c1ada7bf81a0d3cc43c43f373667
+```
+
+The read-only Omega workflow checks the public GitHub PR before and after reading the latest check runs for the requested commit. It requires the same repository, an open PR targeting `main`, and stable head and base commits. It verifies SonarQube Cloud’s own PR check, including its project and PR link, alongside the GitHub Actions tests and SonarQube job. It uses no token, model or local patch state.
+
+- `PR_PASS` exits zero when all three checks succeed.
+- `PR_FAIL` reports a confirmed failure. Review the failing check before changing the patch.
+- `HOLD` covers missing or ambiguous evidence, stale commits, unfinished checks and network or rate limits. Check GitHub and rerun after the current analysis finishes.
+
+Both non-passing outcomes exit 1. If the head changes, review the new diff and use its full SHA. The check does not verify private receipts, approve code, publish changes or merge a PR. The separate `quality:check` command only inspects the main branch.
+
 ## Live Omega connectivity probe
 
 After `npm ci`, set `OMEGA_MODEL` in the ignored `.env` file to an available

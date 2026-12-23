@@ -28,6 +28,7 @@
     "repair:verify": "node scripts/repair-verify.ts verify",
     "repair:verify-status": "node scripts/repair-verify.ts status",
     "quality:check": "node scripts/quality-check.ts",
+    "quality:pr": "node scripts/quality-pr.ts",
     "overnight:preflight": "node scripts/overnight.ts preflight",
     "overnight:smoke": "node scripts/overnight.ts smoke",
     "overnight:live": "node scripts/overnight.ts live",

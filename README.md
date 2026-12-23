@@ -56,7 +56,9 @@ In a local replay, the verifier ran the same nine cases against the original wri
 | Trials with a changed retry ID | 6 | 0 |
 | Regression tests passed | 0 / 2 | 2 / 2 |
 
-This was a local result under the first version of the verifier. The archived patch remains unpublished and has yet to run under the current verification policy. SonarQube Cloud checks the exact commit on `main`. The private patch remains unscanned.
+The [draft repair PR](https://github.com/bishalbera/aftershock/pull/1) contains the writer change and the two regression tests. Policy v2 verified the [original patch](https://github.com/bishalbera/aftershock/commit/4cb5e11843a0c1ada7bf81a0d3cc43c43f373667) locally against the historical base. The PR applies the same diff to a newer base. We keep the original worker on `main` so you can reproduce the failure.
+
+[Check the PR’s SonarQube result](docs/operations.md#verify-a-pull-request) for a specific commit. A passing check leaves the merge decision to the reviewer.
 
 ## What happened over 6.5 hours?
 
