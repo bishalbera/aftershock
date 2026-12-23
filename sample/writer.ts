@@ -1,13 +1,13 @@
+import { jobKey } from '../src/job-identity.ts';
 import type { Failure } from '../src/protocol.ts';
 
 export async function writeTicket(url: string, failure: Failure): Promise<string> {
-  // The queue redelivers unacknowledged jobs with a new delivery ID. This
-  // baseline protects only repeated HTTP requests within a single delivery.
+  // Keep the key stable across deliveries and safe for an HTTP header.
   const response = await fetch(url, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      'idempotency-key': failure.deliveryId,
+      'idempotency-key': encodeURIComponent(jobKey(failure)),
     },
     body: JSON.stringify(failure),
   });
