@@ -56,9 +56,9 @@ In a local replay, the verifier ran the same nine cases against the original wri
 | Trials with a changed retry ID | 6 | 0 |
 | Regression tests passed | 0 / 2 | 2 / 2 |
 
-The [draft repair PR](https://github.com/bishalbera/aftershock/pull/1) contains the writer change and the two regression tests. Policy v2 verified the [original patch](https://github.com/bishalbera/aftershock/commit/4cb5e11843a0c1ada7bf81a0d3cc43c43f373667) locally against the historical base. The PR applies the same diff to a newer base. We keep the original worker on `main` so you can reproduce the failure.
+Policy v2 verified the archived Tirion patch against its [original base](https://github.com/bishalbera/aftershock/commit/317295c3382f9e96354e9096883b78b68dfbe6e6). We published the same two-file diff on a newer base in [draft PR #1](https://github.com/bishalbera/aftershock/pull/1/files). The original worker stays on `main` so you can reproduce the failure.
 
-[Check the PR’s SonarQube result](docs/operations.md#verify-a-pull-request) for a specific commit. A passing check leaves the merge decision to the reviewer.
+**Omega returned `PR_PASS` for [`4cb5e11`](https://github.com/bishalbera/aftershock/commit/4cb5e11843a0c1ada7bf81a0d3cc43c43f373667).** [GitHub Actions](https://github.com/bishalbera/aftershock/actions/runs/51231877492) passed and [SonarQube Cloud](https://sonarcloud.io/dashboard?id=bishalbera_aftershock&pullRequest=1) reported 100% coverage on new code in that PR. You can [check the exact revision yourself](docs/operations.md#verify-a-pull-request). The merge decision stays with a human reviewer.
 
 ## What happened over 6.5 hours?
 
