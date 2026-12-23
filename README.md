@@ -4,9 +4,9 @@
 
 When a build fails, a worker opens a ticket. If the worker crashes after saving it but before receiving a reply, the retry can open a second ticket. Two engineers can end up investigating the same failure.
 
-Aftershock recreates that crash in a local sample app, checks the saved tickets, and tests a proposed fix against the same failures. **A reviewed Tirion patch passed 9 of 9 trials, up from 3 of 9.**
+Aftershock recreates that crash in a local sample app, checks the saved tickets, and tests a proposed fix against the same failures. **The Tirion patch in [draft PR #2](https://github.com/bishalbera/aftershock/pull/2/files) passed all 9 trials, up from 3.** The two new tests caught the bug on the original writer. The patch is awaiting human review.
 
-[Try it locally](#try-it-locally) · [Overnight evidence](https://github.com/bishalbera/aftershock/blob/main/runs/overnight/README.md) · [CI](https://github.com/bishalbera/aftershock/actions/workflows/ci.yml) · [SonarQube](https://sonarcloud.io/dashboard?id=bishalbera_aftershock) · [Operations guide](docs/operations.md)
+[Reproduce the restart](#what-if-aftershock-itself-crashes) · [Try it locally](#try-it-locally) · [Overnight evidence](https://github.com/bishalbera/aftershock/blob/main/runs/overnight/README.md) · [CI](https://github.com/bishalbera/aftershock/actions/workflows/ci.yml) · [SonarQube](https://sonarcloud.io/dashboard?id=bishalbera_aftershock) · [Operations guide](docs/operations.md)
 
 ## Why a successful retry can still be wrong
 
@@ -43,7 +43,11 @@ No API key is required. The offline demo uses fixed agent responses and runs the
 npm run campaign:demo
 ```
 
-This time the demo kills the investigation coordinator after trial four. A fresh process resumes the same campaign, checks the four saved results, and runs the remaining five. This recovery demo is separate from the overnight measurement.
+Run this after `npm ci` to reproduce the restart from the video without credentials. The demo uses fixed agent responses, a real Omega workflow, SQLite and a real `SIGKILL` after trial four. A new coordinator resumes the same campaign under a new Omega run ID.
+
+Look for **4 recovered cases, 5 newly executed cases and 0 repeats**. The output lists them in `recoveredCases`, `newlyExecuted` and `repeatedCompleted`. The original writer still produces duplicates, so `REPAIR_REQUIRED` is expected even when recovery succeeds.
+
+The video combines three separate pieces of evidence. The first failure comes from build 812. The 6.5-hour measurement tested the original writer. A fresh live investigation then demonstrated recovery and produced draft PR #2. [See how the recording was made](docs/operations.md#reproduce-the-recorded-checks).
 
 ## Did the patch work?
 
@@ -56,15 +60,24 @@ In a local replay, the verifier ran the same nine cases against the original wri
 | Trials with a changed retry ID | 6 | 0 |
 | Regression tests passed | 0 / 2 | 2 / 2 |
 
-Policy v2 verified the archived Tirion patch against its [original base](https://github.com/bishalbera/aftershock/commit/317295c3382f9e96354e9096883b78b68dfbe6e6). We published the same two-file diff on a newer base in [draft PR #1](https://github.com/bishalbera/aftershock/pull/1/files). The original worker stays on `main` so you can reproduce the failure.
+### Evidence from the recorded repair
 
-**Omega returned `PR_PASS` for [`4cb5e11`](https://github.com/bishalbera/aftershock/commit/4cb5e11843a0c1ada7bf81a0d3cc43c43f373667).** [GitHub Actions](https://github.com/bishalbera/aftershock/actions/runs/51231877492) passed and [SonarQube Cloud](https://sonarcloud.io/dashboard?id=bishalbera_aftershock&pullRequest=1) reported 100% coverage on new code in that PR. You can [check the exact revision yourself](docs/operations.md#verify-a-pull-request). The merge decision stays with a human reviewer.
+The recorded campaign `242f78d4` handed the failure evidence to Tirion. It changed only `sample/writer.ts` and `tests/regression/retry.test.ts`. The reviewed candidate passed **94 of 94 tests** locally. A human approved publishing that exact diff on a separate branch based on `4a5e6ea`. The original writer remains on `main` for reproduction.
+
+| Check | What it covers |
+| --- | --- |
+| [Draft PR #2](https://github.com/bishalbera/aftershock/pull/2) · `PR_PASS` | Omega verified [GitHub Actions](https://github.com/bishalbera/aftershock/actions/runs/51246779167) and [SonarQube Cloud](https://sonarcloud.io/dashboard?id=bishalbera_aftershock&pullRequest=2) for [`3850161b`](https://github.com/bishalbera/aftershock/commit/3850161b9a5c70fc006a0f02b8cd35c27d4be748). |
+| [Main branch](https://sonarcloud.io/dashboard?id=bishalbera_aftershock) · `MAIN_PASS` | SonarQube separately passed the recorded base `4a5e6ead`. The sample’s retry bug is intentional. |
+
+[Verify the PR checks yourself](docs/operations.md#verify-a-pull-request). [Draft PR #1](https://github.com/bishalbera/aftershock/pull/1/files) preserves an earlier repair from a different investigation.
+
+During development, [SonarQube flagged S8706](https://sonarcloud.io/project/issues?id=bishalbera_aftershock&open=AaKHtUPl48JfETMTGit9) in the SQLite inbox. [The fix](https://github.com/bishalbera/aftershock/commit/d71cf58305dd0bb74e5cbf2ddd363bba3e4c3bc2) removed the database path from command-line arguments and used a fixed file in each trial’s isolated directory.
 
 ## What happened over 6.5 hours?
 
 On December 22, 2026, Aftershock ran **138,170 repeated trials** against the original sample writer using synthetic CI jobs. All 46,056 control trials passed. All 92,114 lost-reply and overlapping-retry trials produced both a duplicate ticket and a changed ID.
 
-**The shift ended on hold.** The final Investigator response failed validation. A separate offline audit reproduced the recorded trial verdicts from saved observations and returned `RECONCILED`. The original shift remains `held`.
+**The shift ended on hold.** The final Investigator response failed validation. A separate offline audit reproduced the recorded trial verdicts from saved observations and returned `RECONCILED`. The original shift remains `held`. The next step for a maintainer is to compare the job key across retries. The later repair was evaluated separately.
 
 [Read the morning report](https://github.com/bishalbera/aftershock/blob/main/runs/overnight/bd8ab839-4bef-4a7c-a2f0-c0468033455a.md) · [Inspect the timestamped logs and recount the trials](https://github.com/bishalbera/aftershock/blob/main/runs/overnight/README.md#inspect-the-public-log)
 

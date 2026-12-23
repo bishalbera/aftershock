@@ -84,12 +84,32 @@ continue regardless of the gate. Save the sanitized JSON output for reporting as
 needed; this opt-in command writes no files, uses no token or model, and is not
 run by tests or CI.
 
-## Verify a pull request
+## Reproduce the recorded checks
 
-Use the pull request number and the full commit ID you reviewed. This example checks the original Tirion patch in [draft PR #1](https://github.com/bishalbera/aftershock/pull/1).
+From the repository root after `npm ci`, run these commands separately. The first two work offline with fixed agent responses and real worker processes. The third makes a read-only network request to check the committed checkout against SonarQube’s latest main analysis.
 
 ```sh
-npm run --silent quality:pr -- 1 4cb5e11843a0c1ada7bf81a0d3cc43c43f373667
+npm run investigate:offline
+npm run campaign:demo
+npm run quality:check
+```
+
+The original writer should fail six trials and pass three controls. The recovery demonstration kills its own coordinator and resumes the same campaign. Check for four recovered results, five new cases and empty arrays for `repeatedCompleted` and `repeatedAgents`. The two Omega run IDs should differ. The live Planner can order cases differently.
+
+### How the recording was made
+
+The video shows the [saved 6.5-hour run](../runs/overnight/README.md) followed by a separate live campaign, `242f78d4`. The earlier run stayed held. The live campaign made two Omega model requests. A local recording helper paused after the fourth completed trial for the interruption, resumed the investigation and passed its validated findings to Tirion.
+
+The recording used an isolated controller checkout with explicit Tirion model selection, guidance on the supported regression test syntax and an extended test timeout. The helper is local to the recording setup. The public commands above reproduce individual checks. The repository’s live repair and verification commands are documented in this guide and can incur provider charges during agent execution.
+
+After review, the patch passed independent verification under policy v2. The helper checked the two-file diff against its reviewed SHA-256 digest before a separate human-approved publication step created [draft PR #2](https://github.com/bishalbera/aftershock/pull/2) from base `4a5e6eadd3033b29b169984df55f09888df702d4`. The helper and controller changes are outside that PR. The video shortens waits and labels the compressed interruption sequence.
+
+## Verify a pull request
+
+Use the PR number and full commit ID from the recording to check [draft PR #2](https://github.com/bishalbera/aftershock/pull/2). This command reads the current checks and consumes no model requests.
+
+```sh
+npm run --silent quality:pr -- 2 3850161b9a5c70fc006a0f02b8cd35c27d4be748
 ```
 
 The read-only Omega workflow checks the public GitHub PR before and after reading the latest check runs for the requested commit. It requires the same repository, an open PR targeting `main`, and stable head and base commits. It verifies SonarQube Cloud’s own PR check, including its project and PR link, alongside the GitHub Actions tests and SonarQube job. It uses no token, model or local patch state.
